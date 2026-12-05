@@ -15,8 +15,10 @@ import (
 	"github.com/jiangbyte/light-gozero/common/session"
 	"github.com/jiangbyte/light-gozero/common/storage"
 	"github.com/jiangbyte/light-gozero/service/portal/api/internal/config"
+	"github.com/jiangbyte/light-gozero/service/portal/api/internal/llm"
 	"github.com/jiangbyte/light-gozero/service/portal/api/internal/middleware"
 	"github.com/jiangbyte/light-gozero/service/portal/api/internal/model/audit"
+	bizchat "github.com/jiangbyte/light-gozero/service/portal/api/internal/model/biz/chat"
 	bizfile "github.com/jiangbyte/light-gozero/service/portal/api/internal/model/biz/file"
 	bizuser "github.com/jiangbyte/light-gozero/service/portal/api/internal/model/biz/user"
 	sysconfig "github.com/jiangbyte/light-gozero/service/portal/api/internal/model/config"
@@ -44,9 +46,12 @@ type ServiceContext struct {
 	DB            *gorm.DB
 	BizUser       *bizuser.Repo
 	BizFile       *bizfile.Repo
+	BizChat       *bizchat.Repo
 	Dict          *dict.Repo
 	Audit         *audit.Repo
 	FileStore     *storage.Manager
+	ChatService   *llm.ChatService
+	ChatRAG       *llm.ChatRAG
 	stopStorageGC func()
 }
 
@@ -149,6 +154,26 @@ func NewServiceContext(c config.Config) *ServiceContext {
 	}
 	stopGC := fileStore.StartExpiredGC(15 * time.Minute)
 	bizFileRepo := bizfile.NewRepo(db)
+	bizChatRepo := bizchat.NewRepo(db)
+
+	// 5. 对话：SystemPrompt 文件 + ChatModel；Milvus 可选
+	promptPath := c.LLM.SystemPromptFile
+	if promptPath == "" {
+		promptPath = "etc/prompts/system.md"
+	}
+	promptStore, err := llm.NewPromptStore(promptPath)
+	if err != nil {
+		panic(err)
+	}
+	chatSvc, err := llm.NewChatService(context.Background(), c, promptStore)
+	if err != nil {
+		panic(err)
+	}
+	chatRAG, err := llm.NewChatRAG(context.Background(), c)
+	if err != nil {
+		logx.Errorf("init ChatRAG failed (chat CRUD still available): %v", err)
+		chatRAG = nil
+	}
 
 	return &ServiceContext{
 		Config:        c,
@@ -165,16 +190,25 @@ func NewServiceContext(c config.Config) *ServiceContext {
 		DB:            db,
 		BizUser:       bizRepo,
 		BizFile:       bizFileRepo,
+		BizChat:       bizChatRepo,
 		Dict:          dictRepo,
 		Audit:         auditRepo,
 		FileStore:     fileStore,
+		ChatService:   chatSvc,
+		ChatRAG:       chatRAG,
 		stopStorageGC: stopGC,
 	}
 }
 
 // Close 释放后台任务。
 func (s *ServiceContext) Close() {
-	if s != nil && s.stopStorageGC != nil {
+	if s == nil {
+		return
+	}
+	if s.stopStorageGC != nil {
 		s.stopStorageGC()
+	}
+	if s.ChatRAG != nil {
+		s.ChatRAG.Close(context.Background())
 	}
 }

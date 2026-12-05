@@ -13,6 +13,7 @@ const navOpen = ref(false)
 
 const navItems = [
   { path: '/home', label: '首页' },
+  { path: '/chat', label: '对话' },
   { path: '/product', label: '产品' },
   { path: '/solution', label: '解决方案' },
   { path: '/docs', label: '文档' },

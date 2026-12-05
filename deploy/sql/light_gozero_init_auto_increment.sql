@@ -6,6 +6,9 @@ USE light_gozero;
 DROP TABLE IF EXISTS sys_oper_log;
 DROP TABLE IF EXISTS sys_login_log;
 DROP TABLE IF EXISTS sys_password_history;
+DROP TABLE IF EXISTS biz_chat_message_file;
+DROP TABLE IF EXISTS biz_chat_message;
+DROP TABLE IF EXISTS biz_chat_session;
 DROP TABLE IF EXISTS biz_password_history;
 DROP TABLE IF EXISTS sys_user_shortcut;
 DROP TABLE IF EXISTS sys_file_upload;
@@ -318,6 +321,44 @@ CREATE TABLE biz_password_history (
     KEY idx_biz_pwd_hist_user (user_id, created_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='业务门户用户密码历史表';
 
+CREATE TABLE biz_chat_session (
+    id          BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '主键ID',
+    user_id     BIGINT UNSIGNED NOT NULL DEFAULT 0 COMMENT '门户用户ID',
+    title       VARCHAR(128)    NOT NULL DEFAULT '' COMMENT '会话标题',
+    status      TINYINT         NOT NULL DEFAULT 1 COMMENT '1正常 0已删除',
+    created_at  DATETIME(3)     NOT NULL DEFAULT CURRENT_TIMESTAMP(3) COMMENT '创建时间',
+    updated_at  DATETIME(3)     NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3) COMMENT '更新时间',
+    PRIMARY KEY (id),
+    KEY idx_biz_chat_session_user_updated (user_id, updated_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='门户对话会话';
+
+CREATE TABLE biz_chat_message (
+    id          BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '主键ID',
+    session_id  BIGINT UNSIGNED NOT NULL DEFAULT 0 COMMENT '会话ID',
+    user_id     BIGINT UNSIGNED NOT NULL DEFAULT 0 COMMENT '门户用户ID',
+    role        VARCHAR(16)     NOT NULL DEFAULT '' COMMENT 'user/assistant/system',
+    content     MEDIUMTEXT      NOT NULL COMMENT '消息文本',
+    created_at  DATETIME(3)     NOT NULL DEFAULT CURRENT_TIMESTAMP(3) COMMENT '创建时间',
+    PRIMARY KEY (id),
+    KEY idx_biz_chat_message_session_id (session_id, id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='门户对话消息';
+
+CREATE TABLE biz_chat_message_file (
+    id           BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '主键ID',
+    message_id   BIGINT UNSIGNED NOT NULL DEFAULT 0 COMMENT '消息ID',
+    session_id   BIGINT UNSIGNED NOT NULL DEFAULT 0 COMMENT '会话ID',
+    file_id      BIGINT UNSIGNED NOT NULL DEFAULT 0 COMMENT 'biz_file.id',
+    sort         INT             NOT NULL DEFAULT 0 COMMENT '排序',
+    index_status TINYINT         NOT NULL DEFAULT 0 COMMENT '0待处理 1成功 2失败',
+    index_error  VARCHAR(512)    NOT NULL DEFAULT '' COMMENT '索引失败原因',
+    chunk_count  INT             NOT NULL DEFAULT 0 COMMENT '向量分块数',
+    created_at   DATETIME(3)     NOT NULL DEFAULT CURRENT_TIMESTAMP(3) COMMENT '创建时间',
+    updated_at   DATETIME(3)     NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3) COMMENT '更新时间',
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_biz_chat_msg_file (message_id, file_id),
+    KEY idx_biz_chat_msg_file_message (message_id),
+    KEY idx_biz_chat_msg_file_session (session_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='门户对话消息附件关联';
 
 CREATE TABLE sys_password_history (
     id            BIGINT UNSIGNED       NOT NULL AUTO_INCREMENT COMMENT '主键ID',
@@ -613,7 +654,7 @@ INSERT INTO sys_config (id, config_key, config_value, value_type, group_name, re
 (@cfg_rl_c_login, 'ratelimit.c.login_quota', '20', 'int', 'ratelimit', 'C端登录/注册/发码/找回周期配额', 1, @sys, @sys),
 (@cfg_rl_c_captcha, 'ratelimit.c.captcha_quota', '60', 'int', 'ratelimit', 'C端图形验证码周期配额', 1, @sys, @sys),
 (@cfg_rl_c_pubkey, 'ratelimit.c.public_key_quota', '60', 'int', 'ratelimit', 'C端公钥周期配额', 1, @sys, @sys),
-(@cfg_st_provider, 'storage.provider', 'local', 'string', 'storage', '对象存储驱动：local|s3', 1, @sys, @sys),
+(@cfg_st_provider, 'storage.provider', 's3', 'string', 'storage', '对象存储驱动：local|s3（聊天/RAG 默认 s3）', 1, @sys, @sys),
 (@cfg_st_access, 'storage.access_mode', 'private', 'string', 'storage', '访问模式：private|public', 1, @sys, @sys),
 (@cfg_st_public_url, 'storage.public_base_url', '', 'string', 'storage', '公开访问基址（AccessMode=public 时必填 https）', 1, @sys, @sys),
 (@cfg_st_chunk, 'storage.chunk_size_bytes', '8388608', 'int', 'storage', '分片大小（字节）', 1, @sys, @sys),

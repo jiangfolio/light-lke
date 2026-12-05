@@ -21,6 +21,12 @@ export const constantRoutes: RouteRecordRaw[] = [
     meta: { title: '忘记密码', public: true },
   },
   {
+    path: '/chat',
+    name: 'Chat',
+    component: () => import('@/views/chat/index.vue'),
+    meta: { title: '对话' },
+  },
+  {
     path: '/',
     name: 'RootLayout',
     component: () => import('@/layout/index.vue'),

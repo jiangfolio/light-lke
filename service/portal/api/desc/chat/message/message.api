@@ -1,0 +1,42 @@
+syntax = "v1"
+
+type ChatMessagePageReq {
+	SessionId string `form:"session_id"`
+	Page      string `form:"page"`
+	PageSize  string `form:"page_size"`
+}
+
+type ChatAttachmentItem {
+	FileId      string `json:"file_id"`
+	Name        string `json:"name"`
+	ContentType string `json:"content_type"`
+	Size        string `json:"size"`
+	Url         string `json:"url,optional"`
+	IndexStatus string `json:"index_status"`
+}
+
+type ChatMessageItem {
+	Id          string               `json:"id"`
+	SessionId   string               `json:"session_id"`
+	Role        string               `json:"role"`
+	Content     string               `json:"content"`
+	CreatedAt   string               `json:"created_at"`
+	Attachments []ChatAttachmentItem `json:"attachments"`
+}
+
+type ChatMessagePageResp {
+	Items    []ChatMessageItem `json:"items"`
+	Page     string            `json:"page"`
+	PageSize string            `json:"page_size"`
+	Total    string            `json:"total"`
+}
+
+@server (
+	prefix:     /api/v1
+	group:      chat/message
+	middleware: Auth
+)
+service portal {
+	@handler ChatMessagePage
+	get /chat/message/page (ChatMessagePageReq) returns (ChatMessagePageResp)
+}

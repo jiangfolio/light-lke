@@ -3,10 +3,13 @@ package main
 import (
 	"flag"
 	"fmt"
+	"net/http"
+	"time"
 
 	"github.com/jiangbyte/light-gozero/common/response"
 	"github.com/jiangbyte/light-gozero/service/portal/api/internal/config"
 	"github.com/jiangbyte/light-gozero/service/portal/api/internal/handler"
+	chathandler "github.com/jiangbyte/light-gozero/service/portal/api/internal/handler/chat"
 	"github.com/jiangbyte/light-gozero/service/portal/api/internal/middleware"
 	"github.com/jiangbyte/light-gozero/service/portal/api/internal/svc"
 
@@ -38,6 +41,26 @@ func main() {
 	}
 
 	handler.RegisterHandlers(server, ctx)
+
+	// 3. SSE 对话：长超时，不走 goctl 生成路由
+	sseTimeout := time.Duration(c.LLM.TimeoutSeconds) * time.Second
+	if sseTimeout < 30*time.Second {
+		sseTimeout = 120 * time.Second
+	}
+	server.AddRoutes(
+		rest.WithMiddlewares(
+			[]rest.Middleware{ctx.Auth},
+			[]rest.Route{
+				{
+					Method:  http.MethodPost,
+					Path:    "/chat/completions",
+					Handler: chathandler.ChatCompletionsHandler(ctx),
+				},
+			}...,
+		),
+		rest.WithPrefix("/api/v1"),
+		rest.WithTimeout(sseTimeout),
+	)
 
 	fmt.Printf("Starting server at %s:%d...\n", c.Host, c.Port)
 	server.Start()

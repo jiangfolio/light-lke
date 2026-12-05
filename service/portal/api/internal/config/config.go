@@ -28,4 +28,33 @@ type Config struct {
 		Password string `json:",optional,env=PORTAL_MAIL_PASSWORD"`
 		From     string `json:",optional,env=PORTAL_MAIL_FROM"`
 	} `json:",optional"`
+	// LLM OpenAI 兼容对话模型；SystemPrompt 正文见 SystemPromptFile。
+	LLM struct {
+		BaseURL               string `json:",optional,env=PORTAL_LLM_BASE_URL"`
+		APIKey                string `json:",optional,env=PORTAL_LLM_API_KEY"`
+		Model                 string `json:",optional,env=PORTAL_LLM_MODEL"`
+		SystemPromptFile      string `json:",optional"`
+		TimeoutSeconds        int    `json:",default=120"`
+		HistoryLimit          int    `json:",default=20"`
+		MaxAttachments        int    `json:",default=6"`
+		MaxAttachmentBytes    int64  `json:",default=10485760"`
+		AllowedAttachmentExts string `json:",optional"`
+		VisionEnabled         bool   `json:",optional"`
+	} `json:",optional"`
+	// Embedding 向量模型；BaseURL/APIKey 为空时回落 LLM。
+	Embedding struct {
+		BaseURL   string `json:",optional,env=PORTAL_EMBEDDING_BASE_URL"`
+		APIKey    string `json:",optional,env=PORTAL_EMBEDDING_API_KEY"`
+		Model     string `json:",optional,env=PORTAL_EMBEDDING_MODEL"`
+		Dimension int    `json:",default=1536"`
+	} `json:",optional"`
+	// Milvus 向量库（RAG）。
+	Milvus struct {
+		Address    string `json:",optional,env=PORTAL_MILVUS_ADDRESS"`
+		Username   string `json:",optional,env=PORTAL_MILVUS_USERNAME"`
+		Password   string `json:",optional,env=PORTAL_MILVUS_PASSWORD"`
+		DBName     string `json:",optional"`
+		Collection string `json:",optional"`
+		TopK       int    `json:",default=5"`
+	} `json:",optional"`
 }

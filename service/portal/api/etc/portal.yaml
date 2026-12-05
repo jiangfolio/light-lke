@@ -50,3 +50,31 @@ Redis:
   Host: 127.0.0.1:6379
   Type: node
   Pass: infra123!
+
+# 对话 / RAG：密钥与地址请用环境变量覆盖；SystemPrompt 正文在文件中维护
+LLM:
+  BaseURL: https://api.deepseek.com/v1
+  APIKey: ""
+  Model: deepseek-chat
+  SystemPromptFile: etc/prompts/system.md
+  TimeoutSeconds: 120
+  HistoryLimit: 20
+  MaxAttachments: 6
+  MaxAttachmentBytes: 10485760
+  AllowedAttachmentExts: jpg,jpeg,png,gif,webp,txt,md,pdf
+  VisionEnabled: false
+
+Embedding:
+  BaseURL: ""
+  APIKey: ""
+  Model: text-embedding-3-small
+  Dimension: 1536
+
+Milvus:
+  # REST 基址（如 http://127.0.0.1:9091）；留空则跳过 RAG
+  Address: http://127.0.0.1:9091
+  Username: ""
+  Password: ""
+  DBName: default
+  Collection: portal_chat_chunks
+  TopK: 5

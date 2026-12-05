@@ -18,5 +18,7 @@ import (
 	"desc/dict/dict.api"
 	"desc/file/download/download.api"
 	"desc/file/upload/upload.api"
+	"desc/chat/session/session.api"
+	"desc/chat/message/message.api"
 )
 

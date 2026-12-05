@@ -33,6 +33,34 @@ func (r *Repo) FindById(ctx context.Context, id uint64) (*BizFile, error) {
 	return &row, nil
 }
 
+// ListByIds 按主键批量查文件元数据。
+func (r *Repo) ListByIds(ctx context.Context, ids []uint64) ([]BizFile, error) {
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	var out []BizFile
+	const batch = 500
+	for i := 0; i < len(ids); i += batch {
+		end := i + batch
+		if end > len(ids) {
+			end = len(ids)
+		}
+		var rows []BizFile
+		if err := r.withCtx(ctx).Select(fileSelect()).Where("id IN ?", ids[i:end]).Find(&rows).Error; err != nil {
+			return nil, err
+		}
+		out = append(out, rows...)
+	}
+	return out, nil
+}
+
+// UpdateBizId 回写业务关联 ID（如会话 ID）。
+func (r *Repo) UpdateBizId(ctx context.Context, id, bizId uint64) error {
+	return r.withCtx(ctx).Model(&BizFile{}).
+		Where("id = ?", id).
+		Updates(map[string]any{"biz_id": bizId, "updated_at": time.Now()}).Error
+}
+
 func (r *Repo) FindByObjectKey(ctx context.Context, objectKey string) (*BizFile, error) {
 	var row BizFile
 	err := r.withCtx(ctx).Select(fileSelect()).Where("object_key = ?", objectKey).First(&row).Error

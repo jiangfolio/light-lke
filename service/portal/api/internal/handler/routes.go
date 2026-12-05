@@ -9,6 +9,8 @@ import (
 	auth "github.com/jiangbyte/light-gozero/service/portal/api/internal/handler/auth"
 	authemail "github.com/jiangbyte/light-gozero/service/portal/api/internal/handler/auth/email"
 	authpassword "github.com/jiangbyte/light-gozero/service/portal/api/internal/handler/auth/password"
+	chatmessage "github.com/jiangbyte/light-gozero/service/portal/api/internal/handler/chat/message"
+	chatsession "github.com/jiangbyte/light-gozero/service/portal/api/internal/handler/chat/session"
 	config "github.com/jiangbyte/light-gozero/service/portal/api/internal/handler/config"
 	dict "github.com/jiangbyte/light-gozero/service/portal/api/internal/handler/dict"
 	filedownload "github.com/jiangbyte/light-gozero/service/portal/api/internal/handler/file/download"
@@ -120,6 +122,49 @@ func RegisterHandlers(server *rest.Server, serverCtx *svc.ServiceContext) {
 					Method:  http.MethodPost,
 					Path:    "/auth/change_password",
 					Handler: authpassword.ChangePasswordHandler(serverCtx),
+				},
+			}...,
+		),
+		rest.WithPrefix("/api/v1"),
+	)
+
+	server.AddRoutes(
+		rest.WithMiddlewares(
+			[]rest.Middleware{serverCtx.Auth},
+			[]rest.Route{
+				{
+					Method:  http.MethodGet,
+					Path:    "/chat/message/page",
+					Handler: chatmessage.ChatMessagePageHandler(serverCtx),
+				},
+			}...,
+		),
+		rest.WithPrefix("/api/v1"),
+	)
+
+	server.AddRoutes(
+		rest.WithMiddlewares(
+			[]rest.Middleware{serverCtx.Auth},
+			[]rest.Route{
+				{
+					Method:  http.MethodPost,
+					Path:    "/chat/session/create",
+					Handler: chatsession.ChatSessionCreateHandler(serverCtx),
+				},
+				{
+					Method:  http.MethodPost,
+					Path:    "/chat/session/delete",
+					Handler: chatsession.ChatSessionDeleteHandler(serverCtx),
+				},
+				{
+					Method:  http.MethodGet,
+					Path:    "/chat/session/page",
+					Handler: chatsession.ChatSessionPageHandler(serverCtx),
+				},
+				{
+					Method:  http.MethodPost,
+					Path:    "/chat/session/rename",
+					Handler: chatsession.ChatSessionRenameHandler(serverCtx),
 				},
 			}...,
 		),

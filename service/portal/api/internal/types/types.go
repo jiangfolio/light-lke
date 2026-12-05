@@ -26,6 +26,70 @@ type ChangePasswordReq struct {
 	NewPassword string `json:"new_password"`
 }
 
+type ChatAttachmentItem struct {
+	FileId      string `json:"file_id"`
+	Name        string `json:"name"`
+	ContentType string `json:"content_type"`
+	Size        string `json:"size"`
+	Url         string `json:"url,optional"`
+	IndexStatus string `json:"index_status"`
+}
+
+type ChatMessageItem struct {
+	Id          string               `json:"id"`
+	SessionId   string               `json:"session_id"`
+	Role        string               `json:"role"`
+	Content     string               `json:"content"`
+	CreatedAt   string               `json:"created_at"`
+	Attachments []ChatAttachmentItem `json:"attachments"`
+}
+
+type ChatMessagePageReq struct {
+	SessionId string `form:"session_id"`
+	Page      string `form:"page"`
+	PageSize  string `form:"page_size"`
+}
+
+type ChatMessagePageResp struct {
+	Items    []ChatMessageItem `json:"items"`
+	Page     string            `json:"page"`
+	PageSize string            `json:"page_size"`
+	Total    string            `json:"total"`
+}
+
+type ChatSessionCreateResp struct {
+	Id    string `json:"id"`
+	Title string `json:"title"`
+}
+
+type ChatSessionDeleteReq struct {
+	Id string `json:"id"`
+}
+
+type ChatSessionItem struct {
+	Id        string `json:"id"`
+	Title     string `json:"title"`
+	CreatedAt string `json:"created_at"`
+	UpdatedAt string `json:"updated_at"`
+}
+
+type ChatSessionPageReq struct {
+	Page     string `form:"page"`
+	PageSize string `form:"page_size"`
+}
+
+type ChatSessionPageResp struct {
+	Items    []ChatSessionItem `json:"items"`
+	Page     string            `json:"page"`
+	PageSize string            `json:"page_size"`
+	Total    string            `json:"total"`
+}
+
+type ChatSessionRenameReq struct {
+	Id    string `json:"id"`
+	Title string `json:"title"`
+}
+
 type ConfigPublicItem struct {
 	ConfigKey   string `json:"config_key"`
 	ConfigValue string `json:"config_value"`

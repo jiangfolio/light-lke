@@ -1,0 +1,53 @@
+syntax = "v1"
+
+type ChatSessionCreateResp {
+	Id    string `json:"id"`
+	Title string `json:"title"`
+}
+
+type ChatSessionPageReq {
+	Page     string `form:"page"`
+	PageSize string `form:"page_size"`
+}
+
+type ChatSessionItem {
+	Id        string `json:"id"`
+	Title     string `json:"title"`
+	CreatedAt string `json:"created_at"`
+	UpdatedAt string `json:"updated_at"`
+}
+
+type ChatSessionPageResp {
+	Items    []ChatSessionItem `json:"items"`
+	Page     string            `json:"page"`
+	PageSize string            `json:"page_size"`
+	Total    string            `json:"total"`
+}
+
+type ChatSessionRenameReq {
+	Id    string `json:"id"`
+	Title string `json:"title"`
+}
+
+type ChatSessionDeleteReq {
+	Id string `json:"id"`
+}
+
+@server (
+	prefix:     /api/v1
+	group:      chat/session
+	middleware: Auth
+)
+service portal {
+	@handler ChatSessionCreate
+	post /chat/session/create returns (ChatSessionCreateResp)
+
+	@handler ChatSessionPage
+	get /chat/session/page (ChatSessionPageReq) returns (ChatSessionPageResp)
+
+	@handler ChatSessionRename
+	post /chat/session/rename (ChatSessionRenameReq)
+
+	@handler ChatSessionDelete
+	post /chat/session/delete (ChatSessionDeleteReq)
+}

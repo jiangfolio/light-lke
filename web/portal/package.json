@@ -13,6 +13,7 @@
     "format:check": "prettier --check ."
   },
   "dependencies": {
+    "@antdv-next/x": "^1.2.9",
     "@light/shared": "workspace:*",
     "antdv-next": "^1.8.3",
     "axios": "^1.21.1",
