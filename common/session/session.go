@@ -46,6 +46,7 @@ type OnlineUser struct {
 	UserId     string
 	Username   string
 	Nickname   string
+	OrgId      string
 	Ip         string
 	UserAgent  string
 	LoginAt    int64 // 该用户最近一次登录
@@ -106,14 +107,20 @@ func (s *Store) onlineZSetKey() string  { return s.keyPrefix + "online:users" }
 func (s *Store) onlineMetaKey(userId string) string {
 	return s.keyPrefix + "online:meta:" + userId
 }
+func (s *Store) onlineEmptyKey() string  { return s.keyPrefix + "online:empty" }
+func (s *Store) onlineRebuildKey() string { return s.keyPrefix + "online:rebuild_lock" }
+
+const onlineEmptyTTLSec = 5
 
 // onlineMeta 在线用户索引摘要，供分页列表避免 Peek 全量 token。
 type onlineMeta struct {
-	Username  string `json:"username"`
-	Nickname  string `json:"nickname,omitempty"`
-	Ip        string `json:"ip,omitempty"`
-	UserAgent string `json:"user_agent,omitempty"`
-	LoginAt   int64  `json:"login_at"`
+	Username   string `json:"username"`
+	Nickname   string `json:"nickname,omitempty"`
+	OrgId      string `json:"org_id,omitempty"`
+	Ip         string `json:"ip,omitempty"`
+	UserAgent  string `json:"user_agent,omitempty"`
+	LoginAt    int64  `json:"login_at"`
+	TokenCount int    `json:"token_count,omitempty"`
 }
 
 func (s *Store) idleSeconds(ctx context.Context) int {
@@ -160,28 +167,52 @@ func (s *Store) Create(ctx context.Context, info Info) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	// 2. Redis TTL = min(绝对剩余, 空闲窗口)；无空闲则用绝对 TTL
+	// 2. 按用户串行化写入+裁剪，避免并发登录短暂超过上限
 	seconds := redisTTLSeconds(info.ExpireAt, now.Unix(), s.idleSeconds(ctx))
 	if seconds <= 0 {
 		seconds = 1
 	}
-	if err := s.rdb.SetexCtx(ctx, s.tokenKey(token), string(payload), seconds); err != nil {
+	lockKey := s.keyPrefix + "create_lock:" + info.UserId
+	if err := s.withUserCreateLock(ctx, lockKey, func() error {
+		if err := s.rdb.SetexCtx(ctx, s.tokenKey(token), string(payload), seconds); err != nil {
+			return err
+		}
+		if _, err := s.rdb.SaddCtx(ctx, s.userTokensKey(info.UserId), token); err != nil {
+			_, _ = s.rdb.DelCtx(ctx, s.tokenKey(token))
+			return err
+		}
+		_ = s.rdb.ExpireCtx(ctx, s.userTokensKey(info.UserId), int(info.ExpireAt-now.Unix()))
+		_, _ = s.rdb.IncrCtx(ctx, s.issuedTotalKey())
+		_, _ = s.rdb.ZaddCtx(ctx, s.issuedZSetKey(), info.LoginAt, token)
+		_ = s.enforceMaxConcurrent(ctx, info.UserId, token)
+		n, _ := s.rdb.ScardCtx(ctx, s.userTokensKey(info.UserId))
+		s.upsertOnlineUser(ctx, info, seconds, int(n))
+		return nil
+	}); err != nil {
 		return "", err
 	}
-	_, err = s.rdb.SaddCtx(ctx, s.userTokensKey(info.UserId), token)
-	if err != nil {
-		_, _ = s.rdb.DelCtx(ctx, s.tokenKey(token))
-		return "", err
-	}
-	_ = s.rdb.ExpireCtx(ctx, s.userTokensKey(info.UserId), int(info.ExpireAt-now.Unix()))
-	// 3. 累计签发 + 按时间记入 zset（供 1h 新增统计）
-	_, _ = s.rdb.IncrCtx(ctx, s.issuedTotalKey())
-	_, _ = s.rdb.ZaddCtx(ctx, s.issuedZSetKey(), info.LoginAt, token)
-	// 4. 维护在线用户索引（ZSET+meta），供 SessionPage Redis 侧分页
-	s.upsertOnlineUser(ctx, info, seconds)
-	// 5. 超并发上限则按 LoginAt 踢最旧
-	_ = s.enforceMaxConcurrent(ctx, info.UserId, token)
 	return token, nil
+}
+
+// withUserCreateLock 短锁串行化同用户 Create，防 max-concurrent 竞态。
+func (s *Store) withUserCreateLock(ctx context.Context, lockKey string, fn func() error) error {
+	acquired := false
+	for i := 0; i < 50; i++ {
+		ok, err := s.rdb.SetnxExCtx(ctx, lockKey, "1", 5)
+		if err != nil {
+			return err
+		}
+		if ok {
+			acquired = true
+			break
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	if !acquired {
+		return fmt.Errorf("session create busy")
+	}
+	defer func() { _, _ = s.rdb.DelCtx(ctx, lockKey) }()
+	return fn()
 }
 
 // Peek 只读会话，不续期、不更新 LastActiveAt；超时则删除并返回 nil。
@@ -326,14 +357,15 @@ func (s *Store) DeleteAllByUser(ctx context.Context, userId string) error {
 	return err
 }
 
-func (s *Store) upsertOnlineUser(ctx context.Context, info Info, ttlSeconds int) {
+func (s *Store) upsertOnlineUser(ctx context.Context, info Info, ttlSeconds int, tokenCount int) {
 	if info.UserId == "" {
 		return
 	}
+	_, _ = s.rdb.DelCtx(ctx, s.onlineEmptyKey())
 	_, _ = s.rdb.ZaddCtx(ctx, s.onlineZSetKey(), info.LoginAt, info.UserId)
 	payload, err := json.Marshal(onlineMeta{
-		Username: info.Username, Nickname: info.Nickname, Ip: info.Ip,
-		UserAgent: info.UserAgent, LoginAt: info.LoginAt,
+		Username: info.Username, Nickname: info.Nickname, OrgId: info.OrgId,
+		Ip: info.Ip, UserAgent: info.UserAgent, LoginAt: info.LoginAt, TokenCount: tokenCount,
 	})
 	if err != nil {
 		return
@@ -352,13 +384,56 @@ func (s *Store) removeOnlineUser(ctx context.Context, userId string) {
 	_, _ = s.rdb.DelCtx(ctx, s.onlineMetaKey(userId))
 }
 
-// syncOnlineUserAfterTokenChange 用户无剩余会话时摘掉在线索引。
+// syncOnlineUserAfterTokenChange 刷新在线 meta 的 token 数；无剩余会话时摘掉索引。
 func (s *Store) syncOnlineUserAfterTokenChange(ctx context.Context, userId string) {
 	n, err := s.rdb.ScardCtx(ctx, s.userTokensKey(userId))
-	if err != nil || n > 0 {
+	if err != nil {
 		return
 	}
-	s.removeOnlineUser(ctx, userId)
+	if n <= 0 {
+		s.removeOnlineUser(ctx, userId)
+		return
+	}
+	raw, _ := s.rdb.GetCtx(ctx, s.onlineMetaKey(userId))
+	var meta onlineMeta
+	if raw != "" {
+		_ = json.Unmarshal([]byte(raw), &meta)
+	}
+	meta.TokenCount = int(n)
+	payload, err := json.Marshal(meta)
+	if err != nil {
+		return
+	}
+	ttl, _ := s.rdb.TtlCtx(ctx, s.onlineMetaKey(userId))
+	if ttl <= 0 {
+		ttl = 3600
+	}
+	_ = s.rdb.SetexCtx(ctx, s.onlineMetaKey(userId), string(payload), ttl)
+}
+
+// UpdateOnlineOrgId 用户调部门后刷新在线索引中的组织快照，避免会话列表按旧 org 过滤。
+func (s *Store) UpdateOnlineOrgId(ctx context.Context, userId, orgId string) {
+	if userId == "" {
+		return
+	}
+	raw, err := s.rdb.GetCtx(ctx, s.onlineMetaKey(userId))
+	if err != nil || raw == "" {
+		return
+	}
+	var meta onlineMeta
+	if json.Unmarshal([]byte(raw), &meta) != nil {
+		return
+	}
+	meta.OrgId = orgId
+	payload, err := json.Marshal(meta)
+	if err != nil {
+		return
+	}
+	ttl, _ := s.rdb.TtlCtx(ctx, s.onlineMetaKey(userId))
+	if ttl <= 0 {
+		ttl = 3600
+	}
+	_ = s.rdb.SetexCtx(ctx, s.onlineMetaKey(userId), string(payload), ttl)
 }
 
 // ListTokensByUser 列出用户当前有效令牌（只读 Peek，不续期）。
@@ -405,6 +480,44 @@ func (s *Store) DeleteByUserAndID(ctx context.Context, userId, id string) error 
 	return fmt.Errorf("token not found")
 }
 
+// ensureOnlineIndex 索引为空时带锁重建；真实为空写短 TTL 负缓存，避免每次请求 SCAN。
+func (s *Store) ensureOnlineIndex(ctx context.Context) (card int, err error) {
+	card, err = s.rdb.ZcardCtx(ctx, s.onlineZSetKey())
+	if err != nil {
+		return 0, err
+	}
+	if card > 0 {
+		return card, nil
+	}
+	// 1. 负缓存命中：确认当前就是空集
+	if empty, _ := s.rdb.GetCtx(ctx, s.onlineEmptyKey()); empty != "" {
+		return 0, nil
+	}
+	// 2. SETNX 锁，单飞重建；未抢到锁则短暂等待再读 card
+	ok, lockErr := s.rdb.SetnxExCtx(ctx, s.onlineRebuildKey(), "1", 10)
+	if lockErr != nil {
+		return 0, lockErr
+	}
+	if !ok {
+		time.Sleep(50 * time.Millisecond)
+		return s.rdb.ZcardCtx(ctx, s.onlineZSetKey())
+	}
+	defer func() { _, _ = s.rdb.DelCtx(ctx, s.onlineRebuildKey()) }()
+	if err := s.rebuildOnlineIndexFromScan(ctx); err != nil {
+		return 0, err
+	}
+	card, err = s.rdb.ZcardCtx(ctx, s.onlineZSetKey())
+	if err != nil {
+		return 0, err
+	}
+	if card == 0 {
+		_ = s.rdb.SetexCtx(ctx, s.onlineEmptyKey(), "1", onlineEmptyTTLSec)
+	} else {
+		_, _ = s.rdb.DelCtx(ctx, s.onlineEmptyKey())
+	}
+	return card, nil
+}
+
 // PageOnlineUsers Redis 侧分页列出在线用户；禁止先 Peek 全量 token 再内存截断。
 func (s *Store) PageOnlineUsers(ctx context.Context, offset, limit int, usernameKw string) ([]OnlineUser, int64, error) {
 	if offset < 0 {
@@ -413,19 +526,10 @@ func (s *Store) PageOnlineUsers(ctx context.Context, offset, limit int, username
 	if limit <= 0 {
 		limit = 20
 	}
-	// 1. 索引为空时回退 SCAN 并回填，兼容升级前已登录会话
-	card, err := s.rdb.ZcardCtx(ctx, s.onlineZSetKey())
+	// 1. 索引为空时带锁回退 SCAN；负缓存避免空集反复扫
+	card, err := s.ensureOnlineIndex(ctx)
 	if err != nil {
 		return nil, 0, err
-	}
-	if card == 0 {
-		if err := s.rebuildOnlineIndexFromScan(ctx); err != nil {
-			return nil, 0, err
-		}
-		card, err = s.rdb.ZcardCtx(ctx, s.onlineZSetKey())
-		if err != nil {
-			return nil, 0, err
-		}
 	}
 	kw := strings.TrimSpace(usernameKw)
 	// 2. 无关键字：ZREVRANGE 直接分页
@@ -487,23 +591,32 @@ func (s *Store) loadOnlineUsersByIDs(ctx context.Context, ids []string) ([]Onlin
 		if i < len(vals) {
 			raw = vals[i]
 		}
-		n, _ := s.rdb.ScardCtx(ctx, s.userTokensKey(id))
+		if raw == "" {
+			s.removeOnlineUser(ctx, id)
+			continue
+		}
+		var meta onlineMeta
+		if json.Unmarshal([]byte(raw), &meta) != nil {
+			s.removeOnlineUser(ctx, id)
+			continue
+		}
+		// 优先用 meta 计数；旧 meta 无计数时回退 SCARD；SCARD 失败勿摘索引
+		n := meta.TokenCount
+		if n <= 0 {
+			sc, scErr := s.rdb.ScardCtx(ctx, s.userTokensKey(id))
+			if scErr != nil {
+				continue
+			}
+			n = int(sc)
+		}
 		if n <= 0 {
 			s.removeOnlineUser(ctx, id)
 			continue
 		}
-		u := OnlineUser{UserId: id, TokenCount: int(n)}
-		if raw != "" {
-			var meta onlineMeta
-			if json.Unmarshal([]byte(raw), &meta) == nil {
-				u.Username = meta.Username
-				u.Nickname = meta.Nickname
-				u.Ip = meta.Ip
-				u.UserAgent = meta.UserAgent
-				u.LoginAt = meta.LoginAt
-			}
-		}
-		out = append(out, u)
+		out = append(out, OnlineUser{
+			UserId: id, Username: meta.Username, Nickname: meta.Nickname, OrgId: meta.OrgId,
+			Ip: meta.Ip, UserAgent: meta.UserAgent, LoginAt: meta.LoginAt, TokenCount: n,
+		})
 	}
 	return out, nil
 }
@@ -534,7 +647,7 @@ func (s *Store) rebuildOnlineIndexFromScan(ctx context.Context) error {
 				}
 			}
 			ttl := redisTTLSeconds(best.ExpireAt, time.Now().Unix(), s.idleSeconds(ctx))
-			s.upsertOnlineUser(ctx, best, ttl)
+			s.upsertOnlineUser(ctx, best, ttl, len(tokens))
 		}
 		cursor = next
 		if cursor == 0 {
@@ -561,26 +674,42 @@ func (s *Store) ScanOnlineUsers(ctx context.Context) ([]OnlineUser, error) {
 	return out, nil
 }
 
-// CountOnlineTokens 当前有效 token 数（按在线用户 Scard 求和，清理空壳）。
+// CountOnlineTokens 当前有效 token 数：优先 meta.TokenCount，空洞再 SCARD。
 func (s *Store) CountOnlineTokens(ctx context.Context) (int64, error) {
+	if _, err := s.ensureOnlineIndex(ctx); err != nil {
+		return 0, err
+	}
 	ids, err := s.rdb.ZrevrangeCtx(ctx, s.onlineZSetKey(), 0, -1)
 	if err != nil {
 		return 0, err
 	}
 	if len(ids) == 0 {
-		if err := s.rebuildOnlineIndexFromScan(ctx); err != nil {
-			return 0, err
-		}
-		ids, err = s.rdb.ZrevrangeCtx(ctx, s.onlineZSetKey(), 0, -1)
-		if err != nil {
-			return 0, err
-		}
+		return 0, nil
+	}
+	keys := make([]string, len(ids))
+	for i, id := range ids {
+		keys[i] = s.onlineMetaKey(id)
+	}
+	vals, err := s.rdb.MgetCtx(ctx, keys...)
+	if err != nil {
+		return 0, err
 	}
 	var n int64
-	for _, id := range ids {
-		c, err := s.rdb.ScardCtx(ctx, s.userTokensKey(id))
-		if err != nil {
-			return 0, err
+	for i, id := range ids {
+		raw := ""
+		if i < len(vals) {
+			raw = vals[i]
+		}
+		if raw != "" {
+			var meta onlineMeta
+			if json.Unmarshal([]byte(raw), &meta) == nil && meta.TokenCount > 0 {
+				n += int64(meta.TokenCount)
+				continue
+			}
+		}
+		c, scErr := s.rdb.ScardCtx(ctx, s.userTokensKey(id))
+		if scErr != nil {
+			return 0, scErr
 		}
 		if c <= 0 {
 			s.removeOnlineUser(ctx, id)

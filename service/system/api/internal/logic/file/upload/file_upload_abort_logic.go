@@ -52,7 +52,14 @@ func (l *FileUploadAbortLogic) FileUploadAbort(req *types.FileUploadAbortReq) er
 		return errorx.New(403, "无权操作该上传会话")
 	}
 
-	// 2. Abort 存储 + 更新状态（幂等）
+	// 2. 先 CAS 抢状态，再清存储临时分片
+	ok, err := l.svcCtx.Repo.SysFile.CasUploadStatus(l.ctx, req.UploadId, sysfile.UploadStatusUploading, sysfile.UploadStatusAborted)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return errorx.New(409, "上传会话状态不允许此操作")
+	}
 	store, err := l.svcCtx.FileStore.Get(l.ctx)
 	if err != nil {
 		return errorx.New(500, "存储不可用")
@@ -60,7 +67,6 @@ func (l *FileUploadAbortLogic) FileUploadAbort(req *types.FileUploadAbortReq) er
 	if err := store.Abort(l.ctx, req.ObjectKey, req.UploadId); err != nil {
 		return storage.MapError(err)
 	}
-	_ = l.svcCtx.Repo.SysFile.UpdateUploadStatus(l.ctx, req.UploadId, sysfile.UploadStatusAborted)
 	operlog.SetSummary(l.ctx, "中止文件上传 "+sess.OriginalName)
 	return nil
 }

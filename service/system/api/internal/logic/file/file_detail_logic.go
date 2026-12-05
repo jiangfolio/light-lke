@@ -48,7 +48,7 @@ func (l *FileDetailLogic) FileDetail(req *types.FileDetailReq) (resp *types.File
 		return nil, errorx.New(500, "存储不可用")
 	}
 
-	// 2. 查表
+	// 2. 查表；biz 仅依赖入口文件权限，sys 校验属主或全局范围
 	if source == SourceBiz {
 		row, qErr := l.svcCtx.Repo.BizFile.FindById(l.ctx, id)
 		if qErr != nil {
@@ -56,9 +56,6 @@ func (l *FileDetailLogic) FileDetail(req *types.FileDetailReq) (resp *types.File
 				return nil, errorx.New(404, "文件不存在")
 			}
 			return nil, qErr
-		}
-		if err := AssertCanAccessOwnedFile(l.ctx, l.svcCtx, row.CreatedBy); err != nil {
-			return nil, err
 		}
 		info := toBizFileInfo(row, storage.AssemblePublicURL(store, row.ObjectKey))
 		return &info, nil
@@ -70,7 +67,7 @@ func (l *FileDetailLogic) FileDetail(req *types.FileDetailReq) (resp *types.File
 		}
 		return nil, qErr
 	}
-	if err := AssertCanAccessOwnedFile(l.ctx, l.svcCtx, row.CreatedBy); err != nil {
+	if err := AssertCanAccessSysFile(l.ctx, l.svcCtx, row.CreatedBy); err != nil {
 		return nil, err
 	}
 	info := toSysFileInfo(row, storage.AssemblePublicURL(store, row.ObjectKey))

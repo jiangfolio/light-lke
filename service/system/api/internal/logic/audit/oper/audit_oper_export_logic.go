@@ -2,6 +2,9 @@ package oper
 
 import (
 	"context"
+	"encoding/csv"
+	"io"
+	"time"
 
 	auditlogic "github.com/jiangbyte/light-gozero/service/system/api/internal/logic/audit"
 
@@ -28,58 +31,82 @@ func NewAuditOperExportLogic(ctx context.Context, svcCtx *svc.ServiceContext) *A
 	return &AuditOperExportLogic{Logger: logx.WithContext(ctx), ctx: ctx, svcCtx: svcCtx}
 }
 
-// AuditOperExport 导出操作审计 CSV（限时间窗与行数，不提供删改）。
-func (l *AuditOperExportLogic) AuditOperExport(req *types.AuditOperExportReq) (filename string, data []byte, err error) {
+// AuditOperExport 流式导出操作审计 CSV（keyset 分批，不静默截断）。
+func (l *AuditOperExportLogic) AuditOperExport(req *types.AuditOperExportReq, w io.Writer) (filename string, err error) {
 	// 1. 权限、二次确认与时间窗
 	if err := l.svcCtx.RbacGuard.Require(l.ctx, authctx.UserId(l.ctx), perm.SystemAuditOperExport); err != nil {
-		return "", nil, err
+		return "", err
 	}
 	if err := reauth.Require(l.ctx, l.svcCtx.ReauthStore, reqmeta.ReauthTicket(l.ctx)); err != nil {
-		return "", nil, err
+		return "", err
 	}
 	from, to, err := auditlogic.ParseExportRange(req.CreatedFrom, req.CreatedTo)
 	if err != nil {
-		return "", nil, err
+		return "", err
 	}
-	// 2. 查询并组装 CSV
-	list, err := l.svcCtx.Repo.Audit.ListOperLogsForExport(
-		l.ctx, req.Username, req.Module, req.Result, from, to, auditmodel.MaxExportRows,
-	)
-	if err != nil {
-		return "", nil, err
+
+	// 2. 写 BOM + 表头，再按批刷出
+	if _, err := w.Write([]byte{0xEF, 0xBB, 0xBF}); err != nil {
+		return "", err
 	}
-	rows := make([][]string, 0, len(list))
-	for _, row := range list {
-		rows = append(rows, []string{
-			idconvert.FormatID(row.Id),
-			idconvert.FormatID(row.UserId),
-			row.Username,
-			row.Module,
-			row.Action,
-			row.Method,
-			row.Path,
-			row.ReqBody,
-			row.Ip,
-			convert.Int64ToString(row.LatencyMs),
-			row.Result,
-			row.Message,
-			convert.TimeToString(row.CreatedAt),
-		})
-	}
-	data, err = auditlogic.WriteCSV([]string{
+	cw := csv.NewWriter(w)
+	headers := []string{
 		"id", "user_id", "username", "module", "action", "method", "path", "req_body",
 		"ip", "latency_ms", "result", "message", "created_at",
-	}, rows)
-	if err != nil {
-		return "", nil, err
 	}
-	// GET 导出不经 OperLog 中间件写库，此处显式记一条审计
+	if err := cw.Write(headers); err != nil {
+		return "", err
+	}
+	var total int64
+	var cursorAt time.Time
+	var cursorId uint64
+	for {
+		list, qErr := l.svcCtx.Repo.Audit.ListOperLogsForExportBatch(
+			l.ctx, req.Username, req.Module, req.Result, from, to, cursorAt, cursorId, auditmodel.ExportBatchSize,
+		)
+		if qErr != nil {
+			return "", qErr
+		}
+		if len(list) == 0 {
+			break
+		}
+		for _, row := range list {
+			if err := cw.Write([]string{
+				idconvert.FormatID(row.Id),
+				idconvert.FormatID(row.UserId),
+				row.Username,
+				row.Module,
+				row.Action,
+				row.Method,
+				row.Path,
+				row.ReqBody,
+				row.Ip,
+				convert.Int64ToString(row.LatencyMs),
+				row.Result,
+				row.Message,
+				convert.TimeToString(row.CreatedAt),
+			}); err != nil {
+				return "", err
+			}
+		}
+		cw.Flush()
+		if err := cw.Error(); err != nil {
+			return "", err
+		}
+		total += int64(len(list))
+		last := list[len(list)-1]
+		cursorAt, cursorId = last.CreatedAt, last.Id
+		if len(list) < auditmodel.ExportBatchSize {
+			break
+		}
+	}
+
 	sess, _ := authctx.SessionFrom(l.ctx)
 	uid, _ := idconvert.ParseID(sess.UserId)
 	_ = l.svcCtx.Repo.Audit.CreateOperLog(l.ctx, &auditmodel.OperLog{
 		UserId: uid, Username: sess.Username, Module: "audit", Action: "oper_export",
 		Method: "GET", Path: "/api/v1/audit/oper_export", Ip: reqmeta.ClientIP(l.ctx),
-		Result: "success", Message: "导出操作日志 " + convert.Int64ToString(int64(len(list))) + " 条",
+		Result: "success", Message: "导出操作日志 " + convert.Int64ToString(total) + " 条",
 	})
-	return "oper_audit.csv", data, nil
+	return "oper_audit.csv", nil
 }

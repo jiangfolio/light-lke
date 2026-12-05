@@ -46,13 +46,10 @@ func (l *BindEmailConfirmLogic) BindEmailConfirm(req *types.BindEmailConfirmReq)
 	if err != nil && err != gorm.ErrRecordNotFound {
 		return err
 	}
-	user, err := l.svcCtx.BizUser.FindById(l.ctx, uid)
-	if err != nil {
+	if _, err := l.svcCtx.BizUser.FindById(l.ctx, uid); err != nil {
 		return errorx.New(404, "用户不存在")
 	}
-	user.Email = &email
-	user.UpdatedBy = op
-	if err := l.svcCtx.BizUser.Save(l.ctx, user); err != nil {
+	if err := l.svcCtx.BizUser.UpdateEmail(l.ctx, uid, op, &email); err != nil {
 		return err
 	}
 	operlog.SetSummary(l.ctx, "绑定邮箱")

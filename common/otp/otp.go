@@ -107,7 +107,24 @@ func (s *Store) Issue(ctx context.Context, scene, channel, target string) (code 
 	return code, ttlSec, true, nil
 }
 
-// Verify 校验并删除；大小写不敏感（数字码等价）。
+// luaCompareDel 匹配成功才删除；返回 1 成功、-1 不匹配、0 不存在。
+const luaCompareDel = `
+local v = redis.call('GET', KEYS[1])
+if not v then return 0 end
+if string.lower(v) ~= string.lower(ARGV[1]) then return -1 end
+redis.call('DEL', KEYS[1])
+return 1
+`
+
+// luaGetDel 原子取出并删除。
+const luaGetDel = `
+local v = redis.call('GET', KEYS[1])
+if not v then return false end
+redis.call('DEL', KEYS[1])
+return v
+`
+
+// Verify 校验并删除；大小写不敏感；错码不烧有效码。
 func (s *Store) Verify(ctx context.Context, scene, channel, target, code string) bool {
 	target = strings.TrimSpace(target)
 	code = strings.TrimSpace(code)
@@ -115,12 +132,12 @@ func (s *Store) Verify(ctx context.Context, scene, channel, target, code string)
 		return false
 	}
 	ck := s.codeKey(scene, channel, target)
-	val, err := s.rdb.GetCtx(ctx, ck)
-	_, _ = s.rdb.DelCtx(ctx, ck)
-	if err != nil || val == "" {
+	res, err := s.rdb.EvalCtx(ctx, luaCompareDel, []string{ck}, code)
+	if err != nil {
 		return false
 	}
-	return strings.EqualFold(val, code)
+	n, ok := res.(int64)
+	return ok && n == 1
 }
 
 func (s *Store) tokenKey(scene, channel, token string) string {
@@ -187,9 +204,12 @@ func (s *Store) ConsumeToken(ctx context.Context, scene, channel, token string) 
 		return "", false
 	}
 	tk := s.tokenKey(scene, channel, token)
-	target, err := s.rdb.GetCtx(ctx, tk)
-	_, _ = s.rdb.DelCtx(ctx, tk)
-	if err != nil || target == "" {
+	res, err := s.rdb.EvalCtx(ctx, luaGetDel, []string{tk})
+	if err != nil || res == nil || res == false {
+		return "", false
+	}
+	target, ok = res.(string)
+	if !ok || target == "" {
 		return "", false
 	}
 	_, _ = s.rdb.DelCtx(ctx, s.tokenByTargetKey(scene, channel, target))

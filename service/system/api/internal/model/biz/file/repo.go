@@ -44,7 +44,8 @@ func (r *Repo) FindByObjectKey(ctx context.Context, objectKey string) (*BizFile,
 	return &row, nil
 }
 
-func (r *Repo) Page(ctx context.Context, originalName, objectKey, bizType string, offset, limit int) ([]BizFile, int64, error) {
+// Page 管理端分页；createdBy>0 时仅属主（对齐非全局数据范围）。
+func (r *Repo) Page(ctx context.Context, originalName, objectKey, bizType string, createdBy uint64, offset, limit int) ([]BizFile, int64, error) {
 	q := r.withCtx(ctx).Model(&BizFile{})
 	if originalName != "" {
 		q = q.Where("original_name LIKE ?", "%"+originalName+"%")
@@ -54,6 +55,9 @@ func (r *Repo) Page(ctx context.Context, originalName, objectKey, bizType string
 	}
 	if bizType != "" {
 		q = q.Where("biz_type = ?", bizType)
+	}
+	if createdBy > 0 {
+		q = q.Where("created_by = ?", createdBy)
 	}
 	var total int64
 	if err := q.Count(&total).Error; err != nil {
@@ -113,8 +117,13 @@ func (r *Repo) FindUploadByUploadId(ctx context.Context, uploadID string) (*BizF
 	return &row, nil
 }
 
-func (r *Repo) UpdateUploadStatus(ctx context.Context, uploadID string, status int64) error {
-	return r.withCtx(ctx).Model(&BizFileUpload{}).
-		Where("upload_id = ?", uploadID).
-		Updates(map[string]any{"status": status, "updated_at": time.Now()}).Error
+// CasUploadStatus 仅当当前 status=from 时更新为 to；返回是否抢到状态。
+func (r *Repo) CasUploadStatus(ctx context.Context, uploadID string, from, to int64) (bool, error) {
+	res := r.withCtx(ctx).Model(&BizFileUpload{}).
+		Where("upload_id = ? AND status = ?", uploadID, from).
+		Updates(map[string]any{"status": to, "updated_at": time.Now()})
+	if res.Error != nil {
+		return false, res.Error
+	}
+	return res.RowsAffected == 1, nil
 }

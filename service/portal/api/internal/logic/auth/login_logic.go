@@ -139,13 +139,12 @@ func (l *LoginLogic) loginByEmailOTP(req *types.LoginReq, ip, ua string) (*types
 }
 
 func (l *LoginLogic) issueSession(user *bizuser.BizUser, now time.Time, ip, ua, msg string) (*types.LoginResp, error) {
-	user.FailCount = 0
-	user.LockedUntil = nil
 	mustChange := user.MustChangePassword == 1 || passwd.Expired(user.PasswordChangedAt, l.svcCtx.AppConfig.GetInt(l.ctx, appcfg.KeyPasswordExpireDays, appcfg.DefaultPasswordExpireDays), now)
+	mustFlag := int64(0)
 	if mustChange {
-		user.MustChangePassword = 1
+		mustFlag = 1
 	}
-	_ = l.svcCtx.BizUser.Save(l.ctx, user)
+	_ = l.svcCtx.BizUser.ClearFailLock(l.ctx, user.Id, user.Id, mustFlag)
 
 	token, err := l.svcCtx.SessionStore.Create(l.ctx, session.Info{
 		UserId: idconvert.FormatID(user.Id), Username: user.Username, Nickname: user.Nickname,
@@ -174,14 +173,10 @@ func (l *LoginLogic) onAuthFail(user *bizuser.BizUser, now time.Time) (locked bo
 	if lockMin <= 0 {
 		lockMin = appcfg.DefaultLockMinutes
 	}
-	user.FailCount++
-	if int(user.FailCount) >= maxFail {
-		until := now.Add(time.Duration(lockMin) * time.Minute)
-		user.LockedUntil = &until
-		locked = true
-	}
-	if err := l.svcCtx.BizUser.Save(l.ctx, user); err != nil {
-		return locked, err
+	until := now.Add(time.Duration(lockMin) * time.Minute)
+	locked, err = l.svcCtx.BizUser.IncrFailCount(l.ctx, user.Id, user.Id, maxFail, until)
+	if err != nil {
+		return false, err
 	}
 	if locked {
 		_ = l.svcCtx.SessionStore.DeleteAllByUser(l.ctx, idconvert.FormatID(user.Id))

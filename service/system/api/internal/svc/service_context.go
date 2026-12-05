@@ -123,11 +123,11 @@ func NewServiceContext(c config.Config) *ServiceContext {
 
 	authMw := middleware.NewAuthMiddleware(store, func(userId string) (middleware.UserAccess, error) {
 		uid, _ := idconvert.ParseID(userId)
-		u, err := repo.User.FindById(context.Background(), uid)
+		status, lockedUntil, err := repo.User.FindAccessById(context.Background(), uid)
 		if err != nil {
 			return middleware.UserAccess{}, err
 		}
-		return middleware.UserAccess{Status: u.Status, LockedUntil: u.LockedUntil}, nil
+		return middleware.UserAccess{Status: status, LockedUntil: lockedUntil}, nil
 	})
 	authMw.SetBindIPProvider(func(ctx context.Context) bool {
 		return appCfg.GetBool(ctx, appcfg.KeySessionBindIP, appcfg.DefaultSessionBindIP)

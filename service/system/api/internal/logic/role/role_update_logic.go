@@ -70,23 +70,36 @@ func (l *RoleUpdateLogic) RoleUpdate(req *types.RoleUpdateReq) error {
 		}
 		role.Status = v
 	}
+	// 2. 数据范围天花板（档位 + Custom 组织 ⊆ 操作者可见）
+	opRoles, err := l.svcCtx.Repo.Role.ListEnabledByUserId(l.ctx, op)
+	if err != nil {
+		return err
+	}
+	opMax := privceil.MaxDataScopeFromRoles(opRoles)
+	opScope, err := l.svcCtx.RbacGuard.ResolveDataScope(l.ctx, opUID)
+	if err != nil {
+		return err
+	}
+	opOrgId := ""
+	if sess, ok := authctx.SessionFrom(l.ctx); ok {
+		opOrgId = sess.OrgId
+	}
 	scopeChanged := false
 	if req.DataScope != "" {
 		ds, err := parseDataScope(req.DataScope, role.DataScope)
 		if err != nil {
 			return err
 		}
-		opScope, err := l.svcCtx.RbacGuard.ResolveDataScope(l.ctx, opUID)
-		if err != nil {
-			return err
-		}
-		if err := privceil.AssertCanGrantDataScope(opScope, ds); err != nil {
+		if err := privceil.AssertCanGrantDataScope(opScope, opMax, ds); err != nil {
 			return err
 		}
 		if ds != role.DataScope {
 			scopeChanged = true
 		}
 		role.DataScope = ds
+	} else if err := privceil.AssertCanGrantDataScope(opScope, opMax, role.DataScope); err != nil {
+		// 改组织等字段时，亦不可维护自身无权持有的范围
+		return err
 	}
 	replaceOrgs := req.OrgIds != nil || scopeChanged
 	var cappedOrgIds []string
@@ -96,9 +109,6 @@ func (l *RoleUpdateLogic) RoleUpdate(req *types.RoleUpdateReq) error {
 			return err
 		}
 	}
-	if role.DataScope == rolemodel.DataScopeCustom && replaceOrgs && len(cappedOrgIds) == 0 && req.OrgIds != nil {
-		return errorx.New(400, "指定部门范围须选择组织")
-	}
 	role.UpdatedBy = op
 
 	var orgRows []rolemodel.RelRoleOrg
@@ -106,14 +116,48 @@ func (l *RoleUpdateLogic) RoleUpdate(req *types.RoleUpdateReq) error {
 		ids := cappedOrgIds
 		if role.DataScope != rolemodel.DataScopeCustom {
 			ids = nil
+		} else {
+			if req.OrgIds == nil {
+				// 未传 OrgIds：沿用库中已有部门并再检范围
+				exist, e := l.svcCtx.Repo.Role.ListOrgIdsByRoleId(l.ctx, role.Id)
+				if e != nil {
+					return e
+				}
+				ids = idconvert.FormatIDs(exist)
+			}
+			if len(ids) == 0 {
+				return errorx.New(400, "指定部门范围须选择组织")
+			}
+			if err := assertGrantOrgsExist(l.ctx, l.svcCtx, ids); err != nil {
+				return err
+			}
+			if err := privceil.AssertCanGrantScopeOrgs(opScope, opOrgId, ids); err != nil {
+				return err
+			}
 		}
 		orgRows, err = buildRoleOrgRows(role.Id, op, ids)
 		if err != nil {
 			return err
 		}
+	} else if role.DataScope == rolemodel.DataScopeCustom {
+		exist, e := l.svcCtx.Repo.Role.ListOrgIdsByRoleId(l.ctx, role.Id)
+		if e != nil {
+			return e
+		}
+		if err := privceil.AssertCanGrantScopeOrgs(opScope, opOrgId, idconvert.FormatIDs(exist)); err != nil {
+			return err
+		}
 	}
 
-	// 2. 短事务落库；范围/状态变更后刷对应用户缓存
+	// 3. 抬档/改 Custom/启用角色前：持有人须全在操作者范围内，防范围外放大
+	needHolderCheck := scopeChanged || replaceOrgs || (statusChanged && role.Status == 1)
+	if needHolderCheck {
+		if err := privceil.AssertRoleHoldersInOperatorScope(l.ctx, l.svcCtx, opUID, role.Id); err != nil {
+			return err
+		}
+	}
+
+	// 4. 短事务落库；范围/状态变更后刷对应用户缓存
 	users, err := l.svcCtx.Repo.User.ListUserIdsByRoles(l.ctx, []uint64{role.Id})
 	if err != nil {
 		return err

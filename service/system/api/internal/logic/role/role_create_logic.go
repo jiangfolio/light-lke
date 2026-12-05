@@ -49,11 +49,18 @@ func (l *RoleCreateLogic) RoleCreate(req *types.RoleCreateReq) (resp *types.IdRe
 		return nil, err
 	}
 	opUID := authctx.UserId(l.ctx)
+	opID, _ := idconvert.ParseID(opUID)
+	// 2. 数据范围天花板：档位 ≤ 操作者，Custom 组织 ⊆ 可见范围
+	opRoles, err := l.svcCtx.Repo.Role.ListEnabledByUserId(l.ctx, opID)
+	if err != nil {
+		return nil, err
+	}
+	opMax := privceil.MaxDataScopeFromRoles(opRoles)
 	opScope, err := l.svcCtx.RbacGuard.ResolveDataScope(l.ctx, opUID)
 	if err != nil {
 		return nil, err
 	}
-	if err := privceil.AssertCanGrantDataScope(opScope, dataScope); err != nil {
+	if err := privceil.AssertCanGrantDataScope(opScope, opMax, dataScope); err != nil {
 		return nil, err
 	}
 	if privceil.IsProtectedRoleCode(req.Code) {
@@ -72,9 +79,21 @@ func (l *RoleCreateLogic) RoleCreate(req *types.RoleCreateReq) (resp *types.IdRe
 	if dataScope == rolemodel.DataScopeCustom && len(orgIds) == 0 {
 		return nil, errorx.New(400, "指定部门范围须选择组织")
 	}
-	op, _ := idconvert.ParseID(opUID)
+	opOrgId := ""
+	if sess, ok := authctx.SessionFrom(l.ctx); ok {
+		opOrgId = sess.OrgId
+	}
+	if dataScope == rolemodel.DataScopeCustom {
+		if err := assertGrantOrgsExist(l.ctx, l.svcCtx, orgIds); err != nil {
+			return nil, err
+		}
+		if err := privceil.AssertCanGrantScopeOrgs(opScope, opOrgId, orgIds); err != nil {
+			return nil, err
+		}
+	}
+	op := opID
 
-	// 2. 短事务：角色 + 指定部门；主键由数据库自增填充
+	// 3. 短事务：角色 + 指定部门；主键由数据库自增填充
 	role := &rolemodel.SysRole{
 		Name: req.Name, Code: req.Code, DataScope: dataScope, Remark: req.Remark, Status: status,
 		CreatedBy: op, UpdatedBy: op,

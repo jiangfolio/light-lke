@@ -49,13 +49,10 @@ func (l *BindEmailConfirmLogic) BindEmailConfirm(req *types.BindEmailConfirmReq)
 		return err
 	}
 
-	user, err := l.svcCtx.Repo.User.FindById(l.ctx, uid)
-	if err != nil {
+	if _, err := l.svcCtx.Repo.User.FindById(l.ctx, uid); err != nil {
 		return errorx.New(404, "用户不存在")
 	}
-	user.Email = &email
-	user.UpdatedBy = op
-	if err := l.svcCtx.Repo.User.Save(l.ctx, user); err != nil {
+	if err := l.svcCtx.Repo.User.UpdateEmail(l.ctx, uid, op, &email); err != nil {
 		return err
 	}
 	operlog.SetSummary(l.ctx, "绑定邮箱")

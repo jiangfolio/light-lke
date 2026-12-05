@@ -36,8 +36,11 @@ func (l *AuditIntegrityCheckLogic) AuditIntegrityCheck(req *types.AuditIntegrity
 			limit = n
 		}
 	}
-	// 3. 执行巡检
-	res := l.svcCtx.Repo.Audit.CheckIntegrity(l.ctx, limit)
+	// 3. 执行巡检；查询失败不得报完整
+	res, err := l.svcCtx.Repo.Audit.CheckIntegrity(l.ctx, limit)
+	if err != nil {
+		return nil, err
+	}
 	operlog.SetSummary(l.ctx, "审计完整性巡检")
 	return &types.AuditIntegrityCheckResp{
 		LoginOk: convert.Flag01(res.LoginOK), OperOk: convert.Flag01(res.OperOK),

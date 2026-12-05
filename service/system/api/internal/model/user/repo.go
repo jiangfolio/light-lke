@@ -2,6 +2,7 @@ package user
 
 import (
 	"context"
+	"time"
 
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
@@ -46,6 +47,19 @@ func (r *Repo) FindById(ctx context.Context, id uint64) (*SysUser, error) {
 	return &u, nil
 }
 
+// FindAccessById 鉴权路径只取状态与锁定，避免每次请求带回 password_hash。
+func (r *Repo) FindAccessById(ctx context.Context, id uint64) (status int64, lockedUntil *time.Time, err error) {
+	var row struct {
+		Status      int64
+		LockedUntil *time.Time
+	}
+	err = r.withCtx(ctx).Model(&SysUser{}).Select("status", "locked_until").Where("id = ?", id).Take(&row).Error
+	if err != nil {
+		return 0, nil, err
+	}
+	return row.Status, row.LockedUntil, nil
+}
+
 func (r *Repo) ListByIds(ctx context.Context, ids []uint64) ([]SysUser, error) {
 	ids = batchutil.UniqueUint64s(ids)
 	if len(ids) == 0 {
@@ -78,6 +92,23 @@ func (r *Repo) CountByOrgIds(ctx context.Context, orgIds []uint64) (int64, error
 	return total, nil
 }
 
+// ListUserIdsByOrgIds 按组织批量取用户 ID（组织改挂后刷 scope 缓存用），IN 分批。
+func (r *Repo) ListUserIdsByOrgIds(ctx context.Context, orgIds []uint64) ([]uint64, error) {
+	orgIds = batchutil.UniqueUint64s(orgIds)
+	if len(orgIds) == 0 {
+		return nil, nil
+	}
+	var ids []uint64
+	for _, part := range batchutil.Chunk(orgIds, batchutil.InSize) {
+		var chunk []uint64
+		if err := r.withCtx(ctx).Model(&SysUser{}).Where("org_id IN ?", part).Pluck("id", &chunk).Error; err != nil {
+			return nil, err
+		}
+		ids = append(ids, chunk...)
+	}
+	return batchutil.UniqueUint64s(ids), nil
+}
+
 func (r *Repo) Page(ctx context.Context, username string, orgId uint64, status int64, hasStatus bool, scopeOrgIds []uint64, selfUserId uint64, offset, limit int) ([]SysUser, int64, error) {
 	q := r.withCtx(ctx).Model(&SysUser{})
 	if username != "" {
@@ -100,7 +131,11 @@ func (r *Repo) Page(ctx context.Context, username string, orgId uint64, status i
 		return nil, 0, err
 	}
 	var list []SysUser
-	err := q.Order("created_at desc").Offset(offset).Limit(limit).Find(&list).Error
+	err := q.Select(
+		"id", "org_id", "username", "nickname", "avatar", "email", "status",
+		"fail_count", "locked_until", "password_changed_at", "must_change_password",
+		"created_by", "updated_by", "created_at", "updated_at",
+	).Order("created_at desc").Offset(offset).Limit(limit).Find(&list).Error
 	return list, total, err
 }
 
@@ -133,6 +168,56 @@ func (r *Repo) Save(ctx context.Context, u *SysUser) error {
 	return r.withCtx(ctx).Where("id = ?", u.Id).Save(u).Error
 }
 
+// UpdateEmail 仅更新邮箱。
+func (r *Repo) UpdateEmail(ctx context.Context, userId, updatedBy uint64, email *string) error {
+	return r.withCtx(ctx).Model(&SysUser{}).Where("id = ?", userId).
+		Updates(map[string]any{"email": email, "updated_by": updatedBy}).Error
+}
+
+// UpdateAvatar 仅更新头像 object_key。
+func (r *Repo) UpdateAvatar(ctx context.Context, userId, updatedBy uint64, avatar string) error {
+	return r.withCtx(ctx).Model(&SysUser{}).Where("id = ?", userId).
+		Updates(map[string]any{"avatar": avatar, "updated_by": updatedBy}).Error
+}
+
+// UpdatePassword 更新密码相关列并清失败锁定。
+func (r *Repo) UpdatePassword(ctx context.Context, userId, updatedBy uint64, hash string, changedAt time.Time, mustChange int64) error {
+	return r.withCtx(ctx).Model(&SysUser{}).Where("id = ?", userId).Updates(map[string]any{
+		"password_hash": hash, "password_changed_at": changedAt, "must_change_password": mustChange,
+		"fail_count": 0, "locked_until": nil, "updated_by": updatedBy,
+	}).Error
+}
+
+// ClearFailLock 登录成功时清失败计数与锁定，并可写强制改密标记。
+func (r *Repo) ClearFailLock(ctx context.Context, userId, updatedBy uint64, mustChange int64) error {
+	return r.withCtx(ctx).Model(&SysUser{}).Where("id = ?", userId).Updates(map[string]any{
+		"fail_count": 0, "locked_until": nil, "must_change_password": mustChange, "updated_by": updatedBy,
+	}).Error
+}
+
+// IncrFailCount 原子递增失败次数；达阈写入锁定截止时间。
+func (r *Repo) IncrFailCount(ctx context.Context, userId, updatedBy uint64, maxFail int, lockUntil time.Time) (locked bool, err error) {
+	if userId == 0 || maxFail <= 0 {
+		return false, nil
+	}
+	// MySQL 左到右赋值：先 +1，再用新 fail_count 与阈值比较，避免提前一次锁定
+	res := r.withCtx(ctx).Exec(`
+UPDATE sys_user SET
+  fail_count = fail_count + 1,
+  locked_until = IF(fail_count >= ?, ?, locked_until),
+  updated_by = ?,
+  updated_at = ?
+WHERE id = ?`, maxFail, lockUntil, updatedBy, time.Now(), userId)
+	if res.Error != nil {
+		return false, res.Error
+	}
+	var fc int64
+	if err := r.withCtx(ctx).Model(&SysUser{}).Select("fail_count").Where("id = ?", userId).Scan(&fc).Error; err != nil {
+		return false, err
+	}
+	return fc >= int64(maxFail), nil
+}
+
 func (r *Repo) Delete(ctx context.Context, ids []uint64) error {
 	ids = batchutil.UniqueUint64s(ids)
 	if len(ids) == 0 {
@@ -163,7 +248,7 @@ func (r *Repo) ListUserIdsByRoles(ctx context.Context, roleIds []uint64) ([]uint
 	return batchutil.UniqueUint64s(ids), nil
 }
 
-// ListUserIdsByResources 查出绑定过指定资源的用户（删资源后刷缓存用）。
+// ListUserIdsByResources 查出绑定过指定资源的用户（资源增删改后刷 RBAC 缓存用）。
 func (r *Repo) ListUserIdsByResources(ctx context.Context, resourceIds []uint64) ([]uint64, error) {
 	resourceIds = batchutil.UniqueUint64s(resourceIds)
 	if len(resourceIds) == 0 {
@@ -278,12 +363,27 @@ func (r *Repo) TrimPasswordHistory(ctx context.Context, userId uint64, keep int)
 	if err != nil {
 		return err
 	}
-	// 2. 删除不在保留集中的历史（空保留集则全删）
-	q := r.withCtx(ctx).Where("user_id = ?", userId)
-	if len(keepIds) > 0 {
-		q = q.Where("id NOT IN ?", keepIds)
+	// 2. 查出全部 id，删掉不在保留集中的（避免 NOT IN）
+	var allIds []uint64
+	if err := r.withCtx(ctx).Model(&PasswordHistory{}).Where("user_id = ?", userId).Pluck("id", &allIds).Error; err != nil {
+		return err
 	}
-	return q.Delete(&PasswordHistory{}).Error
+	keepSet := make(map[uint64]struct{}, len(keepIds))
+	for _, id := range keepIds {
+		keepSet[id] = struct{}{}
+	}
+	delIds := make([]uint64, 0)
+	for _, id := range allIds {
+		if _, ok := keepSet[id]; !ok {
+			delIds = append(delIds, id)
+		}
+	}
+	for _, part := range batchutil.Chunk(delIds, batchutil.InSize) {
+		if err := r.withCtx(ctx).Where("id IN ?", part).Delete(&PasswordHistory{}).Error; err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // DeletePasswordHistoryByUserIds 删用户时清历史。

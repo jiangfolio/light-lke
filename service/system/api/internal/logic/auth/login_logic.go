@@ -146,30 +146,35 @@ func (l *LoginLogic) loginByEmailOTP(req *types.LoginReq, ip, ua string) (*types
 }
 
 func (l *LoginLogic) issueSession(user *usermodel.SysUser, now time.Time, ip, ua, msg string) (*types.LoginResp, error) {
-	// 1. 清失败计数，判断强制改密/过期
-	user.FailCount = 0
-	user.LockedUntil = nil
+	// 1. 列级清失败计数，判断强制改密/过期
 	mustChange := user.MustChangePassword == 1 || passwd.Expired(user.PasswordChangedAt, l.svcCtx.AppConfig.GetInt(l.ctx, appcfg.KeyPasswordExpireDays, appcfg.DefaultPasswordExpireDays), now)
+	mustFlag := int64(0)
 	if mustChange {
-		user.MustChangePassword = 1
+		mustFlag = 1
 	}
-	_ = l.svcCtx.Repo.User.Save(l.ctx, user)
+	_ = l.svcCtx.Repo.User.ClearFailLock(l.ctx, user.Id, user.Id, mustFlag)
 
+	// 2. 签发会话
+	uid := idconvert.FormatID(user.Id)
 	token, err := l.svcCtx.SessionStore.Create(l.ctx, session.Info{
-		UserId: idconvert.FormatID(user.Id), Username: user.Username, Nickname: user.Nickname, OrgId: idconvert.FormatID(user.OrgId),
+		UserId: uid, Username: user.Username, Nickname: user.Nickname, OrgId: idconvert.FormatID(user.OrgId),
 		Realm: session.RealmAdmin, Ip: ip, UserAgent: ua,
 		MustChangePassword: mustChange,
 	})
 	if err != nil {
 		return nil, err
 	}
-	l.writeLoginLog(user.Id, user.Username, "success", msg, ip, ua)
 
+	// 3. 刷掉登录前遗留的菜单/权限缓存，保证本次会话拉资源走库
+	l.svcCtx.RbacGuard.InvalidateUser(l.ctx, uid)
+
+	// 4. 写登录成功审计并返回
+	l.writeLoginLog(user.Id, user.Username, "success", msg, ip, ua)
 	return &types.LoginResp{
 		Token:              token,
 		MustChangePassword: convert.Flag01(mustChange),
 		User: types.LoginUser{
-			Id: idconvert.FormatID(user.Id), Username: user.Username, Nickname: user.Nickname,
+			Id: uid, Username: user.Username, Nickname: user.Nickname,
 			Avatar: user.Avatar, OrgId: idconvert.FormatID(user.OrgId), Email: convert.DerefString(user.Email),
 		},
 	}, nil
@@ -184,14 +189,10 @@ func (l *LoginLogic) onAuthFail(user *usermodel.SysUser, now time.Time) (locked 
 	if lockMin <= 0 {
 		lockMin = appcfg.DefaultLockMinutes
 	}
-	user.FailCount++
-	if int(user.FailCount) >= maxFail {
-		until := now.Add(time.Duration(lockMin) * time.Minute)
-		user.LockedUntil = &until
-		locked = true
-	}
-	if err := l.svcCtx.Repo.User.Save(l.ctx, user); err != nil {
-		return locked, err
+	until := now.Add(time.Duration(lockMin) * time.Minute)
+	locked, err = l.svcCtx.Repo.User.IncrFailCount(l.ctx, user.Id, user.Id, maxFail, until)
+	if err != nil {
+		return false, err
 	}
 	if locked {
 		_ = l.svcCtx.SessionStore.DeleteAllByUser(l.ctx, idconvert.FormatID(user.Id))

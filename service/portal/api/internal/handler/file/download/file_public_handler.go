@@ -38,7 +38,7 @@ func FilePublicHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 			return
 		}
 
-		// 2. 必须存在门户文件元数据且行级 access_mode=public
+		// 2. 仅允许公开的头像直链，避免全局 public 模式放大到任意文件
 		meta, mErr := svcCtx.BizFile.FindByObjectKey(r.Context(), key)
 		if mErr != nil {
 			if errors.Is(mErr, gorm.ErrRecordNotFound) {
@@ -48,7 +48,7 @@ func FilePublicHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 			httpx.ErrorCtx(r.Context(), w, mErr)
 			return
 		}
-		if !strings.EqualFold(meta.AccessMode, string(storage.AccessPublic)) {
+		if !strings.EqualFold(meta.BizType, "avatar") || !strings.EqualFold(meta.AccessMode, string(storage.AccessPublic)) {
 			httpx.ErrorCtx(r.Context(), w, errorx.New(403, "文件未公开"))
 			return
 		}

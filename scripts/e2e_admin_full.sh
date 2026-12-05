@@ -110,6 +110,72 @@ assert_ok lim_org_page_allow "$(curl -sS "${AUTH_LIM[@]}" "$BASE/org/page?page=1
 expect_code lim_user_page_deny 403 "$(curl -sS "${AUTH_LIM[@]}" "$BASE/user/page?page=1&page_size=10")"
 
 # ---------------------------------------------------------------------------
+if should_run profile; then
+echo "======== 个人中心 ========"
+# profile 仅需登录
+check_authz profile_me GET "/profile/me" "" 1
+MEP="$(http_auth GET "/profile/me")"
+assert_ok profile_me "$MEP"
+assert_has profile_me "$MEP" "data.id"
+assert_ok profile_update "$(curl -sS -X POST "${AUTH[@]}" "$BASE/profile/update" -d '{"nickname":"E2E超管"}')"
+# 头像：无文件期望业务拒绝（未设置）
+AV_MISS="$(curl -sS "$BASE/user/avatar?id=$ME")"
+AV_CODE="$(printf '%s' "$AV_MISS" | code_of 2>/dev/null || echo bad)"
+[[ "$AV_CODE" == "404" || "$AV_CODE" == "400" || "$AV_CODE" == "0" ]] || {
+  # 也可能是裸 HTTP 404
+  AV_HTTP="$(curl -sS -o /dev/null -w '%{http_code}' "$BASE/user/avatar?id=$ME")"
+  [[ "$AV_HTTP" == "404" || "$AV_HTTP" == "400" || "$AV_HTTP" == "200" ]] || {
+    echo "FAIL profile_avatar_missing code=$AV_CODE http=$AV_HTTP body=$AV_MISS" >&2; exit 1
+  }
+}
+echo "OK   profile_avatar_missing"
+# change_password 用临时用户，避免改超管
+CP_NAME="e2e_cp_${TS}"
+CP_PASS='Change@123456'
+CP_NEW='Change@654321'
+CPC="$(curl -sS -X POST "${AUTH[@]}" "$BASE/user/create" \
+  -d "{\"org_id\":\"$ORG_ID\",\"username\":\"$CP_NAME\",\"password\":\"$(enc "$CP_PASS")\",\"nickname\":\"改密\",\"status\":\"1\"}")"
+assert_ok cp_user_create "$CPC"
+CP_UID="$(printf '%s' "$CPC" | json_get "['data']['id']")"
+register_cleanup "user:$CP_UID"
+mysql_cli -e "USE light_gozero; UPDATE sys_user SET must_change_password=0 WHERE id=$CP_UID"
+clear_admin_rl
+CP_LOGIN="$(login_sys "$CP_NAME" "$CP_PASS")"
+assert_ok cp_login "$CP_LOGIN"
+CP_TOK="$(printf '%s' "$CP_LOGIN" | json_get "['data']['token']")"
+expect_code change_password_bad_old 400 "$(curl -sS -X POST -H "Authorization: $CP_TOK" -H 'Content-Type: application/json' \
+  "$BASE/auth/change_password" -d "{\"old_password\":\"$(enc 'Wrong@999')\",\"new_password\":\"$(enc "$CP_NEW")\"}")"
+assert_ok change_password "$(curl -sS -X POST -H "Authorization: $CP_TOK" -H 'Content-Type: application/json' \
+  "$BASE/auth/change_password" -d "{\"old_password\":\"$(enc "$CP_PASS")\",\"new_password\":\"$(enc "$CP_NEW")\"}")"
+# 旧 token 应失效；新密码可登
+expect_code change_password_old_token 401 "$(curl -sS -H "Authorization: $CP_TOK" "$BASE/profile/me")"
+clear_admin_rl
+assert_ok change_password_relogin "$(login_sys "$CP_NAME" "$CP_NEW")"
+# 公开邮箱/忘记密码：缺参/错验证码 400；不存在邮箱带验证码仍统一成功（防枚举）
+expect_code forgot_send_empty 400 "$(curl -sS -X POST -H 'Content-Type: application/json' \
+  "$BASE/auth/password/forgot/send_code" -d '{}')"
+FCAP="$(curl -sS "$BASE/auth/captcha")"
+FCID="$(printf '%s' "$FCAP" | json_get "['data']['captcha_id']")"
+FCCODE="$(redis_cli GET "admin:captcha:$FCID" | tr -d '\r')"
+assert_ok forgot_send_unknown "$(curl -sS -X POST -H 'Content-Type: application/json' \
+  "$BASE/auth/password/forgot/send_code" \
+  -d "{\"email\":\"nobody_e2e_${TS}@example.invalid\",\"captcha_id\":\"$FCID\",\"captcha_code\":\"$FCCODE\"}")"
+expect_code forgot_reset_bad 400 "$(curl -sS -X POST -H 'Content-Type: application/json' \
+  "$BASE/auth/password/forgot/reset" -d "{\"token\":\"bad\",\"new_password\":\"$(enc 'X@12345678')\"}")"
+expect_code email_send_empty 400 "$(curl -sS -X POST -H 'Content-Type: application/json' \
+  "$BASE/auth/email/send_code" -d '{}')"
+# logout
+LO_LOGIN="$(login_sys "$CP_NAME" "$CP_NEW")"
+assert_ok logout_login "$LO_LOGIN"
+LO_TOK="$(printf '%s' "$LO_LOGIN" | json_get "['data']['token']")"
+assert_ok auth_logout "$(curl -sS -X POST -H "Authorization: $LO_TOK" -H 'Content-Type: application/json' "$BASE/auth/logout" -d '{}')"
+expect_code after_logout 401 "$(curl -sS -H "Authorization: $LO_TOK" "$BASE/profile/me")"
+refresh_reauth cp_del
+assert_ok cp_user_delete "$(curl -sS -X POST "${AUTH_R[@]}" "$BASE/user/delete" -d "{\"ids\":[\"$CP_UID\"]}")"
+CLEANUP_IDS=($(printf '%s\n' "${CLEANUP_IDS[@]+"${CLEANUP_IDS[@]}"}" | grep -v "^user:$CP_UID$" || true))
+fi
+
+# ---------------------------------------------------------------------------
 if should_run home; then
 echo "======== 首页 ========"
 check_authz home_resources GET "/user/resources"
@@ -198,7 +264,9 @@ SYS_ADMIN_RID="$(curl -sS "${AUTH[@]}" "$BASE/role/page?page=1&page_size=50" | p
 expect_code user_bind_no_reauth 403 "$(curl -sS -X POST "${AUTH[@]}" "$BASE/user/bind_roles" -d "{\"user_id\":\"$UPID\",\"role_ids\":[\"$SYS_ADMIN_RID\"]}")"
 refresh_reauth user_bind
 assert_ok user_bind "$(curl -sS -X POST "${AUTH_R[@]}" "$BASE/user/bind_roles" -d "{\"user_id\":\"$UPID\",\"role_ids\":[\"$SYS_ADMIN_RID\"]}")"
-assert_ok user_unbind "$(curl -sS -X POST "${AUTH[@]}" "$BASE/user/unbind_roles" -d "{\"user_id\":\"$UPID\",\"role_ids\":[\"$SYS_ADMIN_RID\"]}")"
+expect_code user_unbind_no_reauth 403 "$(curl -sS -X POST "${AUTH[@]}" "$BASE/user/unbind_roles" -d "{\"user_id\":\"$UPID\",\"role_ids\":[\"$SYS_ADMIN_RID\"]}")"
+refresh_reauth user_unbind
+assert_ok user_unbind "$(curl -sS -X POST "${AUTH_R[@]}" "$BASE/user/unbind_roles" -d "{\"user_id\":\"$UPID\",\"role_ids\":[\"$SYS_ADMIN_RID\"]}")"
 expect_code user_unlock_no_reauth 403 "$(curl -sS -X POST "${AUTH[@]}" "$BASE/user/unlock" -d "{\"id\":\"$UPID\"}")"
 refresh_reauth user_unlock
 assert_ok user_unlock "$(curl -sS -X POST "${AUTH_R[@]}" "$BASE/user/unlock" -d "{\"id\":\"$UPID\"}")"
@@ -282,6 +350,11 @@ check_authz config_page GET "/config/page?page=1&page_size=20"
 CP="$(http_auth GET "/config/page?page=1&page_size=50&group_name=storage")"
 assert_ok config_page "$CP"; assert_page_shape config_page "$CP"
 assert_ok config_detail "$(http_auth GET "/config/detail?config_key=storage.provider")"
+# 安全分组禁止走通用 detail/page/update
+expect_code config_detail_security_deny 403 "$(http_auth GET "/config/detail?config_key=auth.token_ttl_seconds")"
+expect_code config_page_security_deny 403 "$(http_auth GET "/config/page?page=1&page_size=20&group_name=auth")"
+expect_code config_update_security_deny 403 "$(curl -sS -X POST "${AUTH[@]}" "$BASE/config/update" \
+  -d '{"items":[{"config_key":"auth.token_ttl_seconds","config_value":"7200"}]}')"
 ROOT_VAL="$(curl -sS "${AUTH[@]}" "$BASE/config/detail?config_key=storage.local.root" | json_get "['data']['config_value']")"
 expect_code config_update_400 400 "$(curl -sS -X POST "${AUTH[@]}" "$BASE/config/update" -d '{"items":[]}')"
 assert_ok config_update "$(curl -sS -X POST "${AUTH[@]}" "$BASE/config/update" -d "{\"items\":[{\"config_key\":\"storage.local.root\",\"config_value\":\"$ROOT_VAL\"}]}")"
@@ -354,8 +427,12 @@ echo "======== 安全配置 ========"
 check_authz sec_page GET "/config/security/page?page=1&page_size=50"
 SP="$(http_auth GET "/config/security/page?page=1&page_size=50")"
 assert_ok security_page "$SP"; assert_page_shape security_page "$SP"
-TTL_ROW="$(http_auth GET "/config/detail?config_key=auth.token_ttl_seconds")"
-TTL_VAL="$(printf '%s' "$TTL_ROW" | json_get "['data']['config_value']")"
+TTL_VAL="$(printf '%s' "$SP" | python3 -c "
+import sys,json
+items=json.load(sys.stdin)['data']['items']
+print(next(i['config_value'] for i in items if i.get('config_key')=='auth.token_ttl_seconds'))
+")"
+[[ -n "$TTL_VAL" ]] || { echo "FAIL missing auth.token_ttl_seconds in security page" >&2; exit 1; }
 expect_code security_update_no_reauth 403 "$(curl -sS -X POST "${AUTH[@]}" "$BASE/config/security/update" \
   -d "{\"items\":[{\"config_key\":\"auth.token_ttl_seconds\",\"config_value\":\"$TTL_VAL\"}]}")"
 refresh_reauth sec_upd
@@ -464,12 +541,7 @@ HASH=$(sha256sum "$WORKDIR/p.bin" | awk '{print $1}')
 URLR="$(curl -sS -X POST "${AUTH[@]}" "$BASE/file/upload/part_url" \
   -d "{\"object_key\":\"$OKEY\",\"upload_id\":\"$UPID\",\"part_number\":\"1\",\"size\":\"$SZ\",\"chunk_sha256\":\"$HASH\"}")"
 assert_ok file_part_url "$URLR"
-UURL="$(printf '%s' "$URLR" | json_get "['data']['upload_url']")"
-UURL="${UURL/\/api\/system\/v1/\/api\/v1}"
-[[ "$UURL" == http* ]] || UURL="http://127.0.0.1:8888${UURL}"
-HTTP=$(curl -sS -D "$WORKDIR/h.txt" -o "$WORKDIR/b.json" -w '%{http_code}' -X PUT "$UURL" \
-  -H "Authorization: $TOKEN" -H "Content-Type: application/octet-stream" -H "X-Chunk-SHA256: $HASH" \
-  -H "Content-Length: $SZ" --data-binary @"$WORKDIR/p.bin")
+HTTP="$(put_upload_part "$TOKEN" "$URLR" "$WORKDIR/p.bin" "$HASH" "$WORKDIR/h.txt")"
 [[ "$HTTP" == "200" ]] || { echo "FAIL put_part http=$HTTP"; cat "$WORKDIR/h.txt"; exit 1; }
 echo "OK   file_put_part (200)"
 ETAG=$(awk 'BEGIN{FS=": "} tolower($1)=="etag"{gsub(/\r|"/,"",$2); print $2; exit}' "$WORKDIR/h.txt")

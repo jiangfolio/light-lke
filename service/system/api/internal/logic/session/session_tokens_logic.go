@@ -5,10 +5,15 @@ import (
 
 	"github.com/zeromicro/go-zero/core/logx"
 
+	"strings"
+
 	"github.com/jiangbyte/light-gozero/common/authctx"
 	"github.com/jiangbyte/light-gozero/common/convert"
 	"github.com/jiangbyte/light-gozero/common/errorx"
+	"github.com/jiangbyte/light-gozero/common/idconvert"
 	"github.com/jiangbyte/light-gozero/common/perm"
+	sess "github.com/jiangbyte/light-gozero/common/session"
+	"github.com/jiangbyte/light-gozero/service/system/api/internal/logic/privceil"
 	"github.com/jiangbyte/light-gozero/service/system/api/internal/svc"
 	"github.com/jiangbyte/light-gozero/service/system/api/internal/types"
 )
@@ -33,6 +38,13 @@ func (l *SessionTokensLogic) SessionTokens(req *types.SessionTokensReq) (resp *t
 	}
 	if err := assertSessionTargetAccess(l.ctx, l.svcCtx, req.Realm, req.UserId); err != nil {
 		return nil, err
+	}
+	realmTrim := strings.TrimSpace(req.Realm)
+	if realmTrim == sess.RealmAdmin || realmTrim == "" {
+		tid, _ := idconvert.ParseID(req.UserId)
+		if err := privceil.AssertCanMutateUser(l.ctx, l.svcCtx, authctx.UserId(l.ctx), tid, true); err != nil {
+			return nil, err
+		}
 	}
 	store, _, err := pickStore(l.svcCtx, req.Realm)
 	if err != nil {

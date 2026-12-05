@@ -4,17 +4,20 @@ import (
 	"context"
 	"time"
 
+	"strings"
+
 	"github.com/jiangbyte/light-gozero/common/authctx"
+	"github.com/jiangbyte/light-gozero/common/convert"
 	"github.com/jiangbyte/light-gozero/common/errorx"
 	"github.com/jiangbyte/light-gozero/common/idconvert"
 	"github.com/jiangbyte/light-gozero/common/operlog"
 	"github.com/jiangbyte/light-gozero/common/perm"
 	"github.com/jiangbyte/light-gozero/common/storage"
+	"github.com/jiangbyte/light-gozero/service/system/api/internal/model"
 	"github.com/jiangbyte/light-gozero/service/system/api/internal/model/sysfile"
 	"github.com/jiangbyte/light-gozero/service/system/api/internal/svc"
 	"github.com/jiangbyte/light-gozero/service/system/api/internal/types"
 
-	"github.com/jiangbyte/light-gozero/common/convert"
 	"github.com/zeromicro/go-zero/core/logx"
 	"gorm.io/gorm"
 )
@@ -92,25 +95,32 @@ func (l *FileUploadCompleteLogic) FileUploadComplete(req *types.FileUploadComple
 		return nil, storage.MapError(err)
 	}
 
-	// 4. 落库元数据 + 更新会话状态
-	row := &sysfile.SysFile{
-		ObjectKey:    sess.ObjectKey,
-		OriginalName: sess.OriginalName,
-		ContentType:  sess.ContentType,
-		SizeBytes:    uint64(info.Size),
-		MerkleSha256: info.Integrity.MerkleSHA256,
-		ChunkCount:   info.Integrity.ChunkCount,
-		Provider:     store.Provider(),
-		AccessMode:   store.AccessMode(),
-		BizType:      sess.BizType,
-		BizId:        sess.BizId,
-		CreatedBy:    uid,
-		UpdatedBy:    uid,
+	// 4. 短事务：落库元数据 + CAS 会话状态；仅 avatar 可公开
+	accessMode := storage.AccessPrivate
+	if strings.EqualFold(sess.BizType, "avatar") {
+		accessMode = storage.AccessPublic
 	}
-	if err := l.svcCtx.Repo.SysFile.Create(l.ctx, row); err != nil {
+	row := &sysfile.SysFile{
+		ObjectKey: sess.ObjectKey, OriginalName: sess.OriginalName, ContentType: sess.ContentType,
+		SizeBytes: uint64(info.Size), MerkleSha256: info.Integrity.MerkleSHA256, ChunkCount: info.Integrity.ChunkCount,
+		Provider: store.Provider(), AccessMode: accessMode, BizType: sess.BizType, BizId: sess.BizId,
+		CreatedBy: uid, UpdatedBy: uid,
+	}
+	if err := l.svcCtx.Repo.Transaction(l.ctx, func(tx *model.Repo) error {
+		if err := tx.SysFile.Create(l.ctx, row); err != nil {
+			return err
+		}
+		ok, e := tx.SysFile.CasUploadStatus(l.ctx, req.UploadId, sysfile.UploadStatusUploading, sysfile.UploadStatusCompleted)
+		if e != nil {
+			return e
+		}
+		if !ok {
+			return errorx.New(409, "上传会话状态不允许此操作")
+		}
+		return nil
+	}); err != nil {
 		return nil, err
 	}
-	_ = l.svcCtx.Repo.SysFile.UpdateUploadStatus(l.ctx, req.UploadId, sysfile.UploadStatusCompleted)
 
 	operlog.SetSummary(l.ctx, "完成文件上传 "+sess.OriginalName)
 	return &types.FileUploadCompleteResp{

@@ -88,14 +88,8 @@ func (l *ChangePasswordLogic) ChangePassword(req *types.ChangePasswordReq) error
 	}
 	oldHash := user.PasswordHash
 	now := time.Now()
-	user.PasswordHash = newHash
-	user.PasswordChangedAt = now
-	user.MustChangePassword = 0
-	user.FailCount = 0
-	user.LockedUntil = nil
-	user.UpdatedBy = op
 
-	// 5. 短事务：历史 + 更新用户
+	// 5. 短事务：历史 + 列级更新密码
 	if err := l.svcCtx.DB.WithContext(l.ctx).Transaction(func(tx *gorm.DB) error {
 		repo := bizuser.NewRepo(tx)
 		if err := repo.AddPasswordHistory(l.ctx, &bizuser.PasswordHistory{
@@ -103,7 +97,7 @@ func (l *ChangePasswordLogic) ChangePassword(req *types.ChangePasswordReq) error
 		}); err != nil {
 			return err
 		}
-		if err := repo.Save(l.ctx, user); err != nil {
+		if err := repo.UpdatePassword(l.ctx, uid, op, newHash, now, 0); err != nil {
 			return err
 		}
 		return repo.TrimPasswordHistory(l.ctx, uid, histN)

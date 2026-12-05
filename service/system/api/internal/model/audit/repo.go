@@ -2,13 +2,18 @@ package audit
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
-// MaxExportRows 单次审计导出上限，防止拖库。
-const MaxExportRows = 10000
+// ExportBatchSize 审计导出 keyset 每批行数。
+const ExportBatchSize = 1000
+
+// MaxExportRows 兼容旧引用；流式导出按 ExportBatchSize 分批，不再作硬截断。
+const MaxExportRows = ExportBatchSize
 
 // Repo 审计日志数据访问。
 type Repo struct {
@@ -19,12 +24,23 @@ func NewRepo(db *gorm.DB) *Repo { return &Repo{db: db} }
 
 func (r *Repo) withCtx(ctx context.Context) *gorm.DB { return r.db.WithContext(ctx) }
 
+func scanPrevHash(err error) error {
+	if err == nil || errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil
+	}
+	return err
+}
+
 // CreateLoginLog 写入登录审计并串 SM3 哈希链。
 func (r *Repo) CreateLoginLog(ctx context.Context, row *LoginLog) error {
 	return r.withCtx(ctx).Transaction(func(tx *gorm.DB) error {
-		// 1. 取最新一行 row_hash 作为 prev
+		// 1. 锁链尖再取 prev，防并发断链；读失败不得写空 prev
 		var prev string
-		_ = tx.Model(&LoginLog{}).Select("row_hash").Order("id desc").Limit(1).Scan(&prev).Error
+		err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Model(&LoginLog{}).
+			Select("row_hash").Order("id desc").Limit(1).Scan(&prev).Error
+		if err := scanPrevHash(err); err != nil {
+			return err
+		}
 		row.PrevHash = prev
 		// 2. 计算本行摘要并插入
 		sealLogin(row)
@@ -36,7 +52,11 @@ func (r *Repo) CreateLoginLog(ctx context.Context, row *LoginLog) error {
 func (r *Repo) CreateOperLog(ctx context.Context, row *OperLog) error {
 	return r.withCtx(ctx).Transaction(func(tx *gorm.DB) error {
 		var prev string
-		_ = tx.Model(&OperLog{}).Select("row_hash").Order("id desc").Limit(1).Scan(&prev).Error
+		err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Model(&OperLog{}).
+			Select("row_hash").Order("id desc").Limit(1).Scan(&prev).Error
+		if err := scanPrevHash(err); err != nil {
+			return err
+		}
 		row.PrevHash = prev
 		sealOper(row)
 		return tx.Create(row).Error
@@ -44,13 +64,15 @@ func (r *Repo) CreateOperLog(ctx context.Context, row *OperLog) error {
 }
 
 // CheckIntegrity 抽检最近 limit 条审计哈希链（按 id 升序校验 prev→row）。
-func (r *Repo) CheckIntegrity(ctx context.Context, limit int) IntegrityResult {
+func (r *Repo) CheckIntegrity(ctx context.Context, limit int) (IntegrityResult, error) {
 	if limit <= 0 {
 		limit = 200
 	}
 	res := IntegrityResult{LoginOK: true, OperOK: true}
 	var logins []LoginLog
-	_ = r.withCtx(ctx).Order("id desc").Limit(limit).Find(&logins).Error
+	if err := r.withCtx(ctx).Order("id desc").Limit(limit).Find(&logins).Error; err != nil {
+		return res, err
+	}
 	// 反转为 id 升序
 	for i, j := 0, len(logins)-1; i < j; i, j = i+1, j-1 {
 		logins[i], logins[j] = logins[j], logins[i]
@@ -70,7 +92,9 @@ func (r *Repo) CheckIntegrity(ctx context.Context, limit int) IntegrityResult {
 	}
 
 	var opers []OperLog
-	_ = r.withCtx(ctx).Order("id desc").Limit(limit).Find(&opers).Error
+	if err := r.withCtx(ctx).Order("id desc").Limit(limit).Find(&opers).Error; err != nil {
+		return res, err
+	}
 	for i, j := 0, len(opers)-1; i < j; i, j = i+1, j-1 {
 		opers[i], opers[j] = opers[j], opers[i]
 	}
@@ -87,7 +111,7 @@ func (r *Repo) CheckIntegrity(ctx context.Context, limit int) IntegrityResult {
 		expectPrev = row.RowHash
 	}
 	res.Message = formatIntegrityMsg(res)
-	return res
+	return res, nil
 }
 
 func (r *Repo) PageLoginLogs(ctx context.Context, username, result string, offset, limit int) ([]LoginLog, int64, error) {
@@ -160,10 +184,11 @@ func (r *Repo) PageOperLogsByUserId(ctx context.Context, userId uint64, module, 
 	return list, total, err
 }
 
-// ListLoginLogsForExport 按时间窗导出登录日志（半开区间），最多 MaxExportRows。
-func (r *Repo) ListLoginLogsForExport(ctx context.Context, username, result string, from, to time.Time, limit int) ([]LoginLog, error) {
-	if limit <= 0 || limit > MaxExportRows {
-		limit = MaxExportRows
+// ListLoginLogsForExportBatch 按时间窗 keyset 分批导出登录日志（半开区间）。
+// cursorCreatedAt/cursorId 为零表示首批；后续传上一批最后一行。
+func (r *Repo) ListLoginLogsForExportBatch(ctx context.Context, username, result string, from, to time.Time, cursorCreatedAt time.Time, cursorId uint64, limit int) ([]LoginLog, error) {
+	if limit <= 0 {
+		limit = ExportBatchSize
 	}
 	q := r.withCtx(ctx).Model(&LoginLog{}).
 		Select("id", "user_id", "username", "ip", "user_agent", "result", "message", "created_at").
@@ -174,15 +199,18 @@ func (r *Repo) ListLoginLogsForExport(ctx context.Context, username, result stri
 	if result != "" {
 		q = q.Where("result = ?", result)
 	}
+	if cursorId != 0 {
+		q = q.Where("(created_at < ?) OR (created_at = ? AND id < ?)", cursorCreatedAt, cursorCreatedAt, cursorId)
+	}
 	var list []LoginLog
-	err := q.Order("created_at desc").Limit(limit).Find(&list).Error
+	err := q.Order("created_at desc, id desc").Limit(limit).Find(&list).Error
 	return list, err
 }
 
-// ListOperLogsForExport 按时间窗导出操作日志（半开区间），最多 MaxExportRows。
-func (r *Repo) ListOperLogsForExport(ctx context.Context, username, module, result string, from, to time.Time, limit int) ([]OperLog, error) {
-	if limit <= 0 || limit > MaxExportRows {
-		limit = MaxExportRows
+// ListOperLogsForExportBatch 按时间窗 keyset 分批导出操作日志（半开区间）。
+func (r *Repo) ListOperLogsForExportBatch(ctx context.Context, username, module, result string, from, to time.Time, cursorCreatedAt time.Time, cursorId uint64, limit int) ([]OperLog, error) {
+	if limit <= 0 {
+		limit = ExportBatchSize
 	}
 	q := r.withCtx(ctx).Model(&OperLog{}).
 		Select("id", "user_id", "username", "module", "action", "method", "path", "req_body", "ip", "latency_ms", "result", "message", "created_at").
@@ -196,7 +224,10 @@ func (r *Repo) ListOperLogsForExport(ctx context.Context, username, module, resu
 	if result != "" {
 		q = q.Where("result = ?", result)
 	}
+	if cursorId != 0 {
+		q = q.Where("(created_at < ?) OR (created_at = ? AND id < ?)", cursorCreatedAt, cursorCreatedAt, cursorId)
+	}
 	var list []OperLog
-	err := q.Order("created_at desc").Limit(limit).Find(&list).Error
+	err := q.Order("created_at desc, id desc").Limit(limit).Find(&list).Error
 	return list, err
 }

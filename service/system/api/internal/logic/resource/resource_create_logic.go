@@ -10,6 +10,7 @@ import (
 	"github.com/jiangbyte/light-gozero/common/errorx"
 	"github.com/jiangbyte/light-gozero/common/idconvert"
 	"github.com/jiangbyte/light-gozero/common/perm"
+	"github.com/jiangbyte/light-gozero/service/system/api/internal/logic/privceil"
 	resmodel "github.com/jiangbyte/light-gozero/service/system/api/internal/model/resource"
 	"github.com/jiangbyte/light-gozero/service/system/api/internal/svc"
 	"github.com/jiangbyte/light-gozero/service/system/api/internal/types"
@@ -44,6 +45,10 @@ func (l *ResourceCreateLogic) ResourceCreate(req *types.ResourceCreateReq) (resp
 		}
 	} else if req.PermCode != "" && !perm.Valid(req.PermCode) {
 		return nil, errorx.New(400, "权限码无效")
+	}
+	opUID := authctx.UserId(l.ctx)
+	if err := privceil.AssertCanSetPermCode(l.ctx, l.svcCtx, opUID, req.PermCode); err != nil {
+		return nil, err
 	}
 	parentId, err := idconvert.ParseID(req.ParentId)
 	if err != nil {

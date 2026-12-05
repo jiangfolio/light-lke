@@ -36,15 +36,17 @@ func FileDownloadHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 			return
 		}
 
-		// 2. 仅允许下载已登记元数据的对象，并校验属主或全局数据范围
-		var createdBy uint64
+		// 2. 仅允许下载已登记元数据的对象；sys 校验属主/全局，biz 仅依赖入口文件权限
 		if meta, sErr := svcCtx.Repo.SysFile.FindByObjectKey(r.Context(), key); sErr == nil {
-			createdBy = meta.CreatedBy
+			if err := filelogic.AssertCanAccessSysFile(r.Context(), svcCtx, meta.CreatedBy); err != nil {
+				httpx.ErrorCtx(r.Context(), w, err)
+				return
+			}
 		} else if !errors.Is(sErr, gorm.ErrRecordNotFound) {
 			httpx.ErrorCtx(r.Context(), w, sErr)
 			return
 		} else {
-			meta, bErr := svcCtx.Repo.BizFile.FindByObjectKey(r.Context(), key)
+			_, bErr := svcCtx.Repo.BizFile.FindByObjectKey(r.Context(), key)
 			if bErr != nil {
 				if errors.Is(bErr, gorm.ErrRecordNotFound) {
 					httpx.ErrorCtx(r.Context(), w, errorx.New(404, "文件不存在"))
@@ -53,11 +55,6 @@ func FileDownloadHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 				httpx.ErrorCtx(r.Context(), w, bErr)
 				return
 			}
-			createdBy = meta.CreatedBy
-		}
-		if err := filelogic.AssertCanAccessOwnedFile(r.Context(), svcCtx, createdBy); err != nil {
-			httpx.ErrorCtx(r.Context(), w, err)
-			return
 		}
 
 		// 3. Open 流式写出（强制 attachment，防浏览器执行）

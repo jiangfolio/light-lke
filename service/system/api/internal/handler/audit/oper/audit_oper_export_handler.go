@@ -11,7 +11,7 @@ import (
 	"github.com/zeromicro/go-zero/rest/httpx"
 )
 
-// AuditOperExportHandler 输出 CSV 文件流（非 JSON 包络）。
+// AuditOperExportHandler 流式输出 CSV（非 JSON 包络）。
 func AuditOperExportHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		var req types.AuditOperExportReq
@@ -20,13 +20,32 @@ func AuditOperExportHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 			return
 		}
 		l := oper.NewAuditOperExportLogic(r.Context(), svcCtx)
-		filename, data, err := l.AuditOperExport(&req)
+		sw := &statusWriter{ResponseWriter: w}
+		filename, err := l.AuditOperExport(&req, sw)
 		if err != nil {
-			httpx.ErrorCtx(r.Context(), w, err)
+			if !sw.wrote {
+				httpx.ErrorCtx(r.Context(), w, err)
+			}
 			return
 		}
-		w.Header().Set("Content-Type", "text/csv; charset=utf-8")
-		w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename*=UTF-8''%s", url.PathEscape(filename)))
-		_, _ = w.Write(data)
+		if !sw.wrote {
+			w.Header().Set("Content-Type", "text/csv; charset=utf-8")
+			w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename*=UTF-8''%s", url.PathEscape(filename)))
+			w.WriteHeader(http.StatusOK)
+		}
 	}
+}
+
+type statusWriter struct {
+	http.ResponseWriter
+	wrote bool
+}
+
+func (s *statusWriter) Write(p []byte) (int, error) {
+	if !s.wrote {
+		s.Header().Set("Content-Type", "text/csv; charset=utf-8")
+		s.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename*=UTF-8''%s", url.PathEscape("oper_audit.csv")))
+		s.wrote = true
+	}
+	return s.ResponseWriter.Write(p)
 }

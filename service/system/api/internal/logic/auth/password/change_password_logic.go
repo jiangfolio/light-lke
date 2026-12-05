@@ -88,21 +88,15 @@ func (l *ChangePasswordLogic) ChangePassword(req *types.ChangePasswordReq) error
 	}
 	oldHash := user.PasswordHash
 	now := time.Now()
-	user.PasswordHash = newHash
-	user.PasswordChangedAt = now
-	user.MustChangePassword = 0
-	user.FailCount = 0
-	user.LockedUntil = nil
-	user.UpdatedBy = op
 
-	// 5. 短事务：历史 + 更新用户
+	// 5. 短事务：历史 + 列级更新密码
 	if err := l.svcCtx.Repo.Transaction(l.ctx, func(tx *model.Repo) error {
 		if err := tx.User.AddPasswordHistory(l.ctx, &usermodel.PasswordHistory{
 			UserId: uid, PasswordHash: oldHash,
 		}); err != nil {
 			return err
 		}
-		if err := tx.User.Save(l.ctx, user); err != nil {
+		if err := tx.User.UpdatePassword(l.ctx, uid, op, newHash, now, 0); err != nil {
 			return err
 		}
 		return tx.User.TrimPasswordHistory(l.ctx, uid, histN)

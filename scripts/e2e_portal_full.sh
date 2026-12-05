@@ -201,12 +201,11 @@ HASH=$(sha256sum "$WORKDIR/p.bin" | awk '{print $1}')
 URLR="$(curl -sS -X POST "${PAUTH[@]}" "$POR/file/upload/part_url" \
   -d "{\"object_key\":\"$OKEY\",\"upload_id\":\"$UPID\",\"part_number\":\"1\",\"size\":\"$SZ\",\"chunk_sha256\":\"$HASH\"}")"
 assert_ok portal_file_part_url "$URLR"
-UURL="$(printf '%s' "$URLR" | json_get "['data']['upload_url']")"
-UURL="${UURL/\/api\/portal\/v1/\/api\/v1}"
-[[ "$UURL" == http* ]] || UURL="http://127.0.0.1:8890${UURL}"
-HTTP=$(curl -sS -D "$WORKDIR/h.txt" -o "$WORKDIR/b.json" -w '%{http_code}' -X PUT "$UURL" \
-  -H "Authorization: $PTOKEN" -H "Content-Type: application/octet-stream" -H "X-Chunk-SHA256: $HASH" \
-  -H "Content-Length: $SZ" --data-binary @"$WORKDIR/p.bin")
+# put_upload_part 用 BASE 推断本机端口；门户相对路径时临时切 BASE
+BASE_SAVE="$BASE"
+BASE="$POR"
+HTTP="$(put_upload_part "$PTOKEN" "$URLR" "$WORKDIR/p.bin" "$HASH" "$WORKDIR/h.txt")"
+BASE="$BASE_SAVE"
 [[ "$HTTP" == "200" ]] || { echo "FAIL portal put_part http=$HTTP"; cat "$WORKDIR/h.txt"; exit 1; }
 echo "OK   portal_file_put_part (200)"
 ETAG=$(awk 'BEGIN{FS=": "} tolower($1)=="etag"{gsub(/\r|"/,"",$2); print $2; exit}' "$WORKDIR/h.txt")
@@ -241,7 +240,45 @@ A_KEY="$(printf '%s' "$AB" | json_get "['data']['object_key']")"
 assert_ok portal_file_abort "$(curl -sS -X POST "${PAUTH[@]}" "$POR/file/upload/abort" \
   -d "{\"object_key\":\"$A_KEY\",\"upload_id\":\"$A_UP\"}")"
 
-echo "======== 6. logout ========"
+echo "======== 6. reauth / change_password / forgot / email ========"
+assert_ok portal_reauth "$(curl -sS -X POST "${PAUTH[@]}" "$POR/auth/reauth" -d "{\"password\":\"$(enc "$PU_PASS")\"}")"
+expect_code portal_change_pwd_bad_old 400 "$(curl -sS -X POST "${PAUTH[@]}" "$POR/auth/change_password" \
+  -d "{\"old_password\":\"$(enc 'Wrong@999')\",\"new_password\":\"$(enc 'Portal@654321')\"}")"
+PNEW='Portal@654321'
+assert_ok portal_change_pwd "$(curl -sS -X POST "${PAUTH[@]}" "$POR/auth/change_password" \
+  -d "{\"old_password\":\"$(enc "$PU_PASS")\",\"new_password\":\"$(enc "$PNEW")\"}")"
+expect_code portal_me_after_pwd 401 "$(curl -sS "${PAUTH[@]}" "$POR/profile/me")"
+clear_portal_rl
+LOGIN2="$(login_portal "$PU_NAME" "$PNEW")"
+assert_ok portal_login_after_pwd "$LOGIN2"
+PTOKEN="$(printf '%s' "$LOGIN2" | json_get "['data']['token']")"
+PAUTH=(-H "Authorization: $PTOKEN" -H 'Content-Type: application/json')
+PU_PASS="$PNEW"
+
+expect_code portal_forgot_empty 400 "$(curl -sS -X POST -H 'Content-Type: application/json' \
+  "$POR/auth/password/forgot/send_code" -d '{}')"
+FCAP="$(curl -sS "$POR/auth/captcha")"
+FCID="$(printf '%s' "$FCAP" | json_get "['data']['captcha_id']")"
+FCCODE="$(redis_cli GET "portal:captcha:$FCID" | tr -d '\r')"
+assert_ok portal_forgot_unknown "$(curl -sS -X POST -H 'Content-Type: application/json' \
+  "$POR/auth/password/forgot/send_code" \
+  -d "{\"email\":\"nobody_${TS}@example.invalid\",\"captcha_id\":\"$FCID\",\"captcha_code\":\"$FCCODE\"}")"
+expect_code portal_forgot_reset_bad 400 "$(curl -sS -X POST -H 'Content-Type: application/json' \
+  "$POR/auth/password/forgot/reset" -d "{\"token\":\"bad\",\"new_password\":\"$(enc 'X@12345678')\"}")"
+expect_code portal_email_send_empty 400 "$(curl -sS -X POST -H 'Content-Type: application/json' \
+  "$POR/auth/email/send_code" -d '{}')"
+# bind 需登录 + captcha；故意错验证码
+expect_code portal_bind_send_bad_captcha 400 "$(curl -sS -X POST "${PAUTH[@]}" "$POR/auth/email/bind/send_code" \
+  -d '{"email":"bind_'"$TS"'@example.invalid","captcha_id":"x","captcha_code":"y"}')"
+expect_code portal_bind_confirm_bad 400 "$(curl -sS -X POST "${PAUTH[@]}" "$POR/auth/email/bind/confirm" \
+  -d '{"email":"bind_'"$TS"'@example.invalid","otp_code":"000000"}')"
+
+# avatar update：空/非法 object_key → 400
+expect_code portal_avatar_empty 400 "$(curl -sS -X POST "${PAUTH[@]}" "$POR/profile/avatar/update" -d '{}')"
+expect_code portal_avatar_bad_key 400 "$(curl -sS -X POST "${PAUTH[@]}" "$POR/profile/avatar/update" \
+  -d '{"avatar":"sys/not-allowed.txt"}')"
+
+echo "======== 7. logout ========"
 assert_ok portal_logout "$(curl -sS -X POST "${PAUTH[@]}" "$POR/auth/logout" -d '{}')"
 expect_code portal_me_after_logout 401 "$(curl -sS "${PAUTH[@]}" "$POR/profile/me")"
 

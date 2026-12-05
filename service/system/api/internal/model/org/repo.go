@@ -58,6 +58,32 @@ func (r *Repo) CountChildren(ctx context.Context, parentIds []uint64) (int64, er
 	return total, nil
 }
 
+// ListAncestorIds 沿 parent_id 向上取祖先组织 ID（不含自身），防环。
+func (r *Repo) ListAncestorIds(ctx context.Context, orgId uint64) ([]uint64, error) {
+	if orgId == 0 {
+		return nil, nil
+	}
+	var out []uint64
+	seen := map[uint64]struct{}{orgId: {}}
+	cur := orgId
+	for {
+		var parentId uint64
+		if err := r.withCtx(ctx).Model(&SysOrg{}).Select("parent_id").Where("id = ?", cur).Scan(&parentId).Error; err != nil {
+			return nil, err
+		}
+		if parentId == 0 {
+			break
+		}
+		if _, ok := seen[parentId]; ok {
+			break
+		}
+		seen[parentId] = struct{}{}
+		out = append(out, parentId)
+		cur = parentId
+	}
+	return out, nil
+}
+
 // ListDescendantIds 按层 BFS 取子孙组织 ID（不含根自身），IN 分批。
 func (r *Repo) ListDescendantIds(ctx context.Context, rootIds []uint64) ([]uint64, error) {
 	frontier := batchutil.UniqueUint64s(rootIds)

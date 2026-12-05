@@ -7,11 +7,11 @@ import (
 	"github.com/jiangbyte/light-gozero/common/errorx"
 	"github.com/jiangbyte/light-gozero/common/idconvert"
 	"github.com/jiangbyte/light-gozero/common/operlog"
+	"github.com/jiangbyte/light-gozero/common/storage"
 	bizfile "github.com/jiangbyte/light-gozero/service/portal/api/internal/model/biz/file"
 	"github.com/jiangbyte/light-gozero/service/portal/api/internal/svc"
 	"github.com/jiangbyte/light-gozero/service/portal/api/internal/types"
 
-	"github.com/jiangbyte/light-gozero/common/storage"
 	"github.com/zeromicro/go-zero/core/logx"
 	"gorm.io/gorm"
 )
@@ -41,6 +41,15 @@ func (l *FileUploadAbortLogic) FileUploadAbort(req *types.FileUploadAbortReq) er
 	if sess.CreatedBy != uid || sess.ObjectKey != req.ObjectKey {
 		return errorx.New(403, "无权操作该上传会话")
 	}
+	// 1. 先 CAS 抢状态，避免与 complete 双写
+	ok, err := l.svcCtx.BizFile.CasUploadStatus(l.ctx, req.UploadId, bizfile.UploadStatusUploading, bizfile.UploadStatusAborted)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return errorx.New(409, "上传会话状态不允许此操作")
+	}
+	// 2. 再清存储临时分片
 	store, err := l.svcCtx.FileStore.Get(l.ctx)
 	if err != nil {
 		return errorx.New(500, "存储不可用")
@@ -48,7 +57,6 @@ func (l *FileUploadAbortLogic) FileUploadAbort(req *types.FileUploadAbortReq) er
 	if err := store.Abort(l.ctx, req.ObjectKey, req.UploadId); err != nil {
 		return storage.MapError(err)
 	}
-	_ = l.svcCtx.BizFile.UpdateUploadStatus(l.ctx, req.UploadId, bizfile.UploadStatusAborted)
 	operlog.SetSummary(l.ctx, "中止文件上传 "+sess.OriginalName)
 	return nil
 }

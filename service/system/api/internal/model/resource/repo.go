@@ -170,6 +170,38 @@ where rr.role_id in ?
 	return out, nil
 }
 
+// ListDescendantIds 按层 BFS 取子孙资源 ID（不含根自身），IN 分批。
+func (r *Repo) ListDescendantIds(ctx context.Context, rootIds []uint64) ([]uint64, error) {
+	frontier := batchutil.UniqueUint64s(rootIds)
+	if len(frontier) == 0 {
+		return nil, nil
+	}
+	seen := make(map[uint64]struct{})
+	var out []uint64
+	for len(frontier) > 0 {
+		var next []uint64
+		for _, part := range batchutil.Chunk(frontier, batchutil.InSize) {
+			var children []uint64
+			if err := r.withCtx(ctx).Model(&SysResource{}).Where("parent_id IN ?", part).Pluck("id", &children).Error; err != nil {
+				return nil, err
+			}
+			for _, id := range children {
+				if id == 0 {
+					continue
+				}
+				if _, ok := seen[id]; ok {
+					continue
+				}
+				seen[id] = struct{}{}
+				out = append(out, id)
+				next = append(next, id)
+			}
+		}
+		frontier = next
+	}
+	return out, nil
+}
+
 func (r *Repo) ListByUser(ctx context.Context, userId uint64) ([]SysResource, error) {
 	var list []SysResource
 	// 多表 JOIN + DISTINCT 资源树，显式列避免 SELECT *；仅启用角色生效
@@ -185,7 +217,70 @@ inner join sys_role role on role.id = ur.role_id and role.status = 1
 where ur.user_id = ?
   and r.status = 1
 order by r.sort asc, r.created_at asc`, userId).Scan(&list).Error
-	return list, err
+	if err != nil {
+		return nil, err
+	}
+	// 补齐启用状态的祖先节点，避免叶子孤儿抬根破坏菜单树
+	return r.expandEnabledAncestors(ctx, list)
+}
+
+// expandEnabledAncestors 闭包加载 status=1 的祖先，禁止循环单查。
+func (r *Repo) expandEnabledAncestors(ctx context.Context, list []SysResource) ([]SysResource, error) {
+	if len(list) == 0 {
+		return list, nil
+	}
+	byID := make(map[uint64]SysResource, len(list))
+	for i := range list {
+		byID[list[i].Id] = list[i]
+	}
+	pending := make([]uint64, 0)
+	seenPend := make(map[uint64]struct{})
+	for i := range list {
+		pid := list[i].ParentId
+		if pid == 0 {
+			continue
+		}
+		if _, ok := byID[pid]; ok {
+			continue
+		}
+		if _, ok := seenPend[pid]; ok {
+			continue
+		}
+		seenPend[pid] = struct{}{}
+		pending = append(pending, pid)
+	}
+	for len(pending) > 0 {
+		rows, err := r.ListByIds(ctx, pending)
+		if err != nil {
+			return nil, err
+		}
+		next := make([]uint64, 0)
+		nextSeen := make(map[uint64]struct{})
+		for i := range rows {
+			if rows[i].Status != 1 {
+				continue
+			}
+			byID[rows[i].Id] = rows[i]
+			pid := rows[i].ParentId
+			if pid == 0 {
+				continue
+			}
+			if _, ok := byID[pid]; ok {
+				continue
+			}
+			if _, ok := nextSeen[pid]; ok {
+				continue
+			}
+			nextSeen[pid] = struct{}{}
+			next = append(next, pid)
+		}
+		pending = next
+	}
+	out := make([]SysResource, 0, len(byID))
+	for _, v := range byID {
+		out = append(out, v)
+	}
+	return out, nil
 }
 
 func (r *Repo) Create(ctx context.Context, res *SysResource) error {

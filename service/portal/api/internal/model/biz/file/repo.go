@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/jiangbyte/light-gozero/common/batchutil"
 	"gorm.io/gorm"
 )
 
@@ -71,10 +72,16 @@ func (r *Repo) FindByObjectKey(ctx context.Context, objectKey string) (*BizFile,
 }
 
 func (r *Repo) DeleteByIds(ctx context.Context, ids []uint64) error {
+	ids = batchutil.UniqueUint64s(ids)
 	if len(ids) == 0 {
 		return nil
 	}
-	return r.withCtx(ctx).Where("id IN ?", ids).Delete(&BizFile{}).Error
+	for _, part := range batchutil.Chunk(ids, batchutil.InSize) {
+		if err := r.withCtx(ctx).Where("id IN ?", part).Delete(&BizFile{}).Error; err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func (r *Repo) Create(ctx context.Context, row *BizFile) error {
@@ -96,8 +103,13 @@ func (r *Repo) FindUploadByUploadId(ctx context.Context, uploadID string) (*BizF
 	return &row, nil
 }
 
-func (r *Repo) UpdateUploadStatus(ctx context.Context, uploadID string, status int64) error {
-	return r.withCtx(ctx).Model(&BizFileUpload{}).
-		Where("upload_id = ?", uploadID).
-		Updates(map[string]any{"status": status, "updated_at": time.Now()}).Error
+// CasUploadStatus 仅当当前 status=from 时更新为 to；返回是否抢到状态。
+func (r *Repo) CasUploadStatus(ctx context.Context, uploadID string, from, to int64) (bool, error) {
+	res := r.withCtx(ctx).Model(&BizFileUpload{}).
+		Where("upload_id = ? AND status = ?", uploadID, from).
+		Updates(map[string]any{"status": to, "updated_at": time.Now()})
+	if res.Error != nil {
+		return false, res.Error
+	}
+	return res.RowsAffected == 1, nil
 }

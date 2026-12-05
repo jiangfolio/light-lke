@@ -9,8 +9,8 @@ import (
 	"github.com/jiangbyte/light-gozero/service/system/api/internal/svc"
 )
 
-// AssertCanAccessOwnedFile 属主可访问；否则须具备全局数据范围（运维覆盖）。
-func AssertCanAccessOwnedFile(ctx context.Context, svcCtx *svc.ServiceContext, createdBy uint64) error {
+// AssertCanAccessSysFile 管理端 sys_file：属主可访问，否则须具备全局数据范围。
+func AssertCanAccessSysFile(ctx context.Context, svcCtx *svc.ServiceContext, createdBy uint64) error {
 	uid := authctx.UserId(ctx)
 	opID, err := idconvert.ParseID(uid)
 	if err != nil || opID == 0 {
@@ -27,4 +27,9 @@ func AssertCanAccessOwnedFile(ctx context.Context, svcCtx *svc.ServiceContext, c
 		return nil
 	}
 	return errorx.New(403, "无权限访问该文件")
+}
+
+// AssertCanAccessOwnedFile 兼容旧名，等同 AssertCanAccessSysFile。
+func AssertCanAccessOwnedFile(ctx context.Context, svcCtx *svc.ServiceContext, createdBy uint64) error {
+	return AssertCanAccessSysFile(ctx, svcCtx, createdBy)
 }

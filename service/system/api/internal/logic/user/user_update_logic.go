@@ -168,7 +168,9 @@ func (l *UserUpdateLogic) UserUpdate(req *types.UserUpdateReq) error {
 		_ = l.svcCtx.SessionStore.DeleteAllByUser(l.ctx, idconvert.FormatID(user.Id))
 	}
 	if orgChanged {
-		l.svcCtx.RbacGuard.InvalidateUser(l.ctx, idconvert.FormatID(user.Id))
+		uidStr := idconvert.FormatID(user.Id)
+		l.svcCtx.RbacGuard.InvalidateUser(l.ctx, uidStr)
+		l.svcCtx.SessionStore.UpdateOnlineOrgId(l.ctx, uidStr, idconvert.FormatID(user.OrgId))
 	}
 	operlog.SetSummary(l.ctx, "更新用户「"+user.Username+"」")
 	return nil

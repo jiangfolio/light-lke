@@ -43,7 +43,7 @@ func (l *ProfileUpdateLogic) ProfileUpdate(req *types.ProfileUpdateReq) error {
 		return errorx.New(400, "昵称长度不能超过 64")
 	}
 
-	// 3. 只落库 nickname，不动 avatar
+	// 3. 列级更新昵称，避免全行 Save 回滚密码
 	user, err := l.svcCtx.BizUser.FindById(l.ctx, uid)
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
@@ -54,7 +54,5 @@ func (l *ProfileUpdateLogic) ProfileUpdate(req *types.ProfileUpdateReq) error {
 	if user.Nickname == nickname {
 		return nil
 	}
-	user.Nickname = nickname
-	user.UpdatedBy = uid
-	return l.svcCtx.BizUser.Save(l.ctx, user)
+	return l.svcCtx.BizUser.UpdateNickname(l.ctx, uid, uid, nickname)
 }

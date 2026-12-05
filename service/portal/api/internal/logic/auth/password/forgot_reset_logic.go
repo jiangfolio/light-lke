@@ -85,13 +85,8 @@ func (l *ForgotResetLogic) ForgotReset(req *types.ForgotResetReq) error {
 	}
 	oldHash := user.PasswordHash
 	now := time.Now()
-	user.PasswordHash = newHash
-	user.PasswordChangedAt = now
-	user.MustChangePassword = 0
-	user.FailCount = 0
-	user.LockedUntil = nil
 
-	// 5. 短事务更新密码与历史
+	// 5. 短事务：历史 + 列级更新密码
 	if err := l.svcCtx.DB.WithContext(l.ctx).Transaction(func(tx *gorm.DB) error {
 		repo := bizuser.NewRepo(tx)
 		if err := repo.AddPasswordHistory(l.ctx, &bizuser.PasswordHistory{
@@ -99,7 +94,7 @@ func (l *ForgotResetLogic) ForgotReset(req *types.ForgotResetReq) error {
 		}); err != nil {
 			return err
 		}
-		if err := repo.Save(l.ctx, user); err != nil {
+		if err := repo.UpdatePassword(l.ctx, user.Id, user.Id, newHash, now, 0); err != nil {
 			return err
 		}
 		return repo.TrimPasswordHistory(l.ctx, user.Id, histN)

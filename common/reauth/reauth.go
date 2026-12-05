@@ -52,15 +52,26 @@ func (s *Store) Issue(ctx context.Context, userId string) (ticket string, err er
 	return ticket, nil
 }
 
+// luaGetDel 原子取出并删除。
+const luaGetDel = `
+local v = redis.call('GET', KEYS[1])
+if not v then return false end
+redis.call('DEL', KEYS[1])
+return v
+`
+
 // Consume 校验并消费票据（一次性）。
 func (s *Store) Consume(ctx context.Context, userId, ticket string) bool {
 	if userId == "" || ticket == "" {
 		return false
 	}
 	k := s.key(userId, ticket)
-	val, err := s.rdb.GetCtx(ctx, k)
-	_, _ = s.rdb.DelCtx(ctx, k)
-	return err == nil && val != ""
+	res, err := s.rdb.EvalCtx(ctx, luaGetDel, []string{k})
+	if err != nil || res == nil || res == false {
+		return false
+	}
+	val, ok := res.(string)
+	return ok && val != ""
 }
 
 // Peek 仅检查是否有效，不删除（同一次请求多处校验时用）。

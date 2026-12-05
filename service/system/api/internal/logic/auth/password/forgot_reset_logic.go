@@ -87,20 +87,15 @@ func (l *ForgotResetLogic) ForgotReset(req *types.ForgotResetReq) error {
 	}
 	oldHash := user.PasswordHash
 	now := time.Now()
-	user.PasswordHash = newHash
-	user.PasswordChangedAt = now
-	user.MustChangePassword = 0
-	user.FailCount = 0
-	user.LockedUntil = nil
 
-	// 5. 短事务更新密码与历史
+	// 5. 短事务：历史 + 列级更新密码
 	if err := l.svcCtx.Repo.Transaction(l.ctx, func(tx *model.Repo) error {
 		if err := tx.User.AddPasswordHistory(l.ctx, &usermodel.PasswordHistory{
 			UserId: user.Id, PasswordHash: oldHash,
 		}); err != nil {
 			return err
 		}
-		if err := tx.User.Save(l.ctx, user); err != nil {
+		if err := tx.User.UpdatePassword(l.ctx, user.Id, user.Id, newHash, now, 0); err != nil {
 			return err
 		}
 		return tx.User.TrimPasswordHistory(l.ctx, user.Id, histN)

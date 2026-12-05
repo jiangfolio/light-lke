@@ -55,16 +55,14 @@ func (l *FileDeleteLogic) FileDelete(req *types.FileDeleteReq) error {
 		return errorx.New(500, "存储不可用")
 	}
 
-	// 2. 加载元数据 → Delete 对象 → 删行
+	// 2. 先全量鉴权，再删对象，再删库（避免中途 403 留下半删）
+	// biz：入口已 Require 删除权限，不套属主/数据范围；sys：须属主或全局
 	if source == SourceBiz {
 		list, qErr := l.svcCtx.Repo.BizFile.ListByIds(l.ctx, ids)
 		if qErr != nil {
 			return qErr
 		}
 		for i := range list {
-			if err := AssertCanAccessOwnedFile(l.ctx, l.svcCtx, list[i].CreatedBy); err != nil {
-				return err
-			}
 			if delErr := store.Delete(l.ctx, list[i].ObjectKey); delErr != nil && !errors.Is(delErr, storage.ErrObjectNotFound) {
 				return storage.MapError(delErr)
 			}
@@ -78,9 +76,11 @@ func (l *FileDeleteLogic) FileDelete(req *types.FileDeleteReq) error {
 			return qErr
 		}
 		for i := range list {
-			if err := AssertCanAccessOwnedFile(l.ctx, l.svcCtx, list[i].CreatedBy); err != nil {
+			if err := AssertCanAccessSysFile(l.ctx, l.svcCtx, list[i].CreatedBy); err != nil {
 				return err
 			}
+		}
+		for i := range list {
 			if delErr := store.Delete(l.ctx, list[i].ObjectKey); delErr != nil && !errors.Is(delErr, storage.ErrObjectNotFound) {
 				return storage.MapError(delErr)
 			}

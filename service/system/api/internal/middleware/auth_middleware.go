@@ -2,6 +2,7 @@ package middleware
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"strings"
 	"time"
@@ -11,6 +12,7 @@ import (
 	"github.com/jiangbyte/light-gozero/common/reqmeta"
 	"github.com/jiangbyte/light-gozero/common/session"
 	"github.com/zeromicro/go-zero/rest/httpx"
+	"gorm.io/gorm"
 )
 
 // UserAccess 鉴权时加载的账号访问态。
@@ -60,12 +62,21 @@ func (m *AuthMiddleware) Handle(next http.HandlerFunc) http.HandlerFunc {
 			httpx.ErrorCtx(r.Context(), w, errorx.New(401, "未登录或登录已失效"))
 			return
 		}
-		// 3. 校验用户仍启用且未锁定；否则吊销当前 token
+		// 3. 校验用户仍启用且未锁定；基础设施错误不吊销会话
 		if m.loader != nil {
 			access, err := m.loader(info.UserId)
+			if err != nil {
+				if errors.Is(err, gorm.ErrRecordNotFound) {
+					_ = m.store.Delete(r.Context(), raw, info.UserId)
+					httpx.ErrorCtx(r.Context(), w, errorx.New(401, "未登录或登录已失效"))
+					return
+				}
+				httpx.ErrorCtx(r.Context(), w, errorx.New(503, "服务暂时不可用"))
+				return
+			}
 			now := time.Now()
 			locked := access.LockedUntil != nil && access.LockedUntil.After(now)
-			if err != nil || access.Status != 1 || locked {
+			if access.Status != 1 || locked {
 				_ = m.store.Delete(r.Context(), raw, info.UserId)
 				httpx.ErrorCtx(r.Context(), w, errorx.New(401, "未登录或登录已失效"))
 				return

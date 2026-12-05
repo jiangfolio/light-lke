@@ -76,9 +76,7 @@ func (l *ProfileAvatarUpdateLogic) ProfileAvatarUpdate(req *types.ProfileAvatarU
 	if oldKey == objectKey {
 		return nil
 	}
-	user.Avatar = objectKey
-	user.UpdatedBy = uid
-	if err := l.svcCtx.BizUser.Save(l.ctx, user); err != nil {
+	if err := l.svcCtx.BizUser.UpdateAvatar(l.ctx, uid, uid, objectKey); err != nil {
 		return err
 	}
 

@@ -8,10 +8,13 @@ import (
 
 	"github.com/jiangbyte/light-gozero/common/authctx"
 	"github.com/jiangbyte/light-gozero/common/errorx"
+	"github.com/jiangbyte/light-gozero/common/idconvert"
 	"github.com/jiangbyte/light-gozero/common/operlog"
 	"github.com/jiangbyte/light-gozero/common/perm"
 	"github.com/jiangbyte/light-gozero/common/reauth"
 	"github.com/jiangbyte/light-gozero/common/reqmeta"
+	sess "github.com/jiangbyte/light-gozero/common/session"
+	"github.com/jiangbyte/light-gozero/service/system/api/internal/logic/privceil"
 	"github.com/jiangbyte/light-gozero/service/system/api/internal/svc"
 	"github.com/jiangbyte/light-gozero/service/system/api/internal/types"
 )
@@ -38,9 +41,16 @@ func (l *SessionKickLogic) SessionKick(req *types.SessionKickReq) error {
 	if req.UserId == "" {
 		return errorx.New(400, "user_id 不能为空")
 	}
-	// 2. 目标须在可管范围（admin 走 data_scope；biz 须具备门户用户权限）
+	// 2. 目标须在可管范围；admin 另拦保护账号
 	if err := assertSessionTargetAccess(l.ctx, l.svcCtx, req.Realm, req.UserId); err != nil {
 		return err
+	}
+	realmTrim := strings.TrimSpace(req.Realm)
+	if realmTrim == sess.RealmAdmin || realmTrim == "" {
+		tid, _ := idconvert.ParseID(req.UserId)
+		if err := privceil.AssertCanMutateUser(l.ctx, l.svcCtx, authctx.UserId(l.ctx), tid, true); err != nil {
+			return err
+		}
 	}
 	store, realm, err := pickStore(l.svcCtx, req.Realm)
 	if err != nil {

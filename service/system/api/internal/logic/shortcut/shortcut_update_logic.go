@@ -73,7 +73,22 @@ func (l *ShortcutUpdateLogic) ShortcutUpdate(req *types.ShortcutUpdateReq) error
 		if res.Status != 1 {
 			return errorx.New(400, "资源已停用")
 		}
+		// 更换目标时校验菜单仍在本人资源树内，防钉无权限项
 		if resourceId != row.ResourceId {
+			owned, err := l.svcCtx.Repo.Resource.ListByUser(l.ctx, uid)
+			if err != nil {
+				return err
+			}
+			ok := false
+			for i := range owned {
+				if owned[i].Id == resourceId {
+					ok = true
+					break
+				}
+			}
+			if !ok {
+				return errorx.New(403, "无权添加该菜单快捷入口")
+			}
 			if _, err := l.svcCtx.Repo.Shortcut.FindByUserAndResource(l.ctx, uid, resourceId); err == nil {
 				return errorx.New(400, "该菜单已添加")
 			} else if err != gorm.ErrRecordNotFound {

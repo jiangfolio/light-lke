@@ -10,6 +10,7 @@ import (
 	"github.com/jiangbyte/light-gozero/common/errorx"
 	"github.com/jiangbyte/light-gozero/common/idconvert"
 	"github.com/jiangbyte/light-gozero/common/perm"
+	"github.com/jiangbyte/light-gozero/service/system/api/internal/logic/privceil"
 	"github.com/jiangbyte/light-gozero/service/system/api/internal/model"
 	"github.com/jiangbyte/light-gozero/service/system/api/internal/svc"
 	"github.com/jiangbyte/light-gozero/service/system/api/internal/types"
@@ -40,6 +41,9 @@ func (l *ResourceDeleteLogic) ResourceDelete(req *types.IdsReq) error {
 	}
 	if len(idInts) == 0 {
 		return errorx.New(400, "缺少 ids")
+	}
+	if err := privceil.AssertCanMutateResources(l.ctx, l.svcCtx, authctx.UserId(l.ctx), idInts); err != nil {
+		return err
 	}
 	// 2. 有子节点则拒绝删除
 	n, err := l.svcCtx.Repo.Resource.CountChildren(l.ctx, idInts)

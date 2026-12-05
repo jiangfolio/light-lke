@@ -2,6 +2,7 @@ package user
 
 import (
 	"context"
+	"time"
 
 	"gorm.io/gorm"
 
@@ -45,6 +46,19 @@ func (r *Repo) FindById(ctx context.Context, id uint64) (*BizUser, error) {
 	return &u, nil
 }
 
+// FindAccessById 鉴权路径只取状态与锁定，避免每次请求带回 password_hash。
+func (r *Repo) FindAccessById(ctx context.Context, id uint64) (status int64, lockedUntil *time.Time, err error) {
+	var row struct {
+		Status      int64
+		LockedUntil *time.Time
+	}
+	err = r.withCtx(ctx).Model(&BizUser{}).Select("status", "locked_until").Where("id = ?", id).Take(&row).Error
+	if err != nil {
+		return 0, nil, err
+	}
+	return row.Status, row.LockedUntil, nil
+}
+
 func (r *Repo) ListByIds(ctx context.Context, ids []uint64) ([]BizUser, error) {
 	ids = batchutil.UniqueUint64s(ids)
 	if len(ids) == 0 {
@@ -75,7 +89,11 @@ func (r *Repo) Page(ctx context.Context, username string, status int64, hasStatu
 		return nil, 0, err
 	}
 	var list []BizUser
-	err := q.Order("created_at desc").Offset(offset).Limit(limit).Find(&list).Error
+	err := q.Select(
+		"id", "username", "nickname", "avatar", "email", "status",
+		"fail_count", "locked_until", "password_changed_at", "must_change_password",
+		"created_by", "updated_by", "created_at", "updated_at",
+	).Order("created_at desc").Offset(offset).Limit(limit).Find(&list).Error
 	return list, total, err
 }
 
@@ -85,6 +103,62 @@ func (r *Repo) Create(ctx context.Context, u *BizUser) error {
 
 func (r *Repo) Save(ctx context.Context, u *BizUser) error {
 	return r.withCtx(ctx).Where("id = ?", u.Id).Save(u).Error
+}
+
+// UpdateNickname 仅更新昵称，避免全行 Save 回滚密码字段。
+func (r *Repo) UpdateNickname(ctx context.Context, userId, updatedBy uint64, nickname string) error {
+	return r.withCtx(ctx).Model(&BizUser{}).Where("id = ?", userId).
+		Updates(map[string]any{"nickname": nickname, "updated_by": updatedBy}).Error
+}
+
+// UpdateAvatar 仅更新头像 object_key。
+func (r *Repo) UpdateAvatar(ctx context.Context, userId, updatedBy uint64, avatar string) error {
+	return r.withCtx(ctx).Model(&BizUser{}).Where("id = ?", userId).
+		Updates(map[string]any{"avatar": avatar, "updated_by": updatedBy}).Error
+}
+
+// UpdateEmail 仅更新邮箱。
+func (r *Repo) UpdateEmail(ctx context.Context, userId, updatedBy uint64, email *string) error {
+	return r.withCtx(ctx).Model(&BizUser{}).Where("id = ?", userId).
+		Updates(map[string]any{"email": email, "updated_by": updatedBy}).Error
+}
+
+// UpdatePassword 更新密码相关列并清失败锁定。
+func (r *Repo) UpdatePassword(ctx context.Context, userId, updatedBy uint64, hash string, changedAt time.Time, mustChange int64) error {
+	return r.withCtx(ctx).Model(&BizUser{}).Where("id = ?", userId).Updates(map[string]any{
+		"password_hash": hash, "password_changed_at": changedAt, "must_change_password": mustChange,
+		"fail_count": 0, "locked_until": nil, "updated_by": updatedBy,
+	}).Error
+}
+
+// ClearFailLock 登录成功时清失败计数与锁定，并可写强制改密标记。
+func (r *Repo) ClearFailLock(ctx context.Context, userId, updatedBy uint64, mustChange int64) error {
+	return r.withCtx(ctx).Model(&BizUser{}).Where("id = ?", userId).Updates(map[string]any{
+		"fail_count": 0, "locked_until": nil, "must_change_password": mustChange, "updated_by": updatedBy,
+	}).Error
+}
+
+// IncrFailCount 原子递增失败次数；达阈写入锁定截止时间。返回是否已锁定。
+func (r *Repo) IncrFailCount(ctx context.Context, userId, updatedBy uint64, maxFail int, lockUntil time.Time) (locked bool, err error) {
+	if userId == 0 || maxFail <= 0 {
+		return false, nil
+	}
+	// MySQL 左到右赋值：先 +1，再用新 fail_count 与阈值比较，避免提前一次锁定
+	res := r.withCtx(ctx).Exec(`
+UPDATE biz_user SET
+  fail_count = fail_count + 1,
+  locked_until = IF(fail_count >= ?, ?, locked_until),
+  updated_by = ?,
+  updated_at = ?
+WHERE id = ?`, maxFail, lockUntil, updatedBy, time.Now(), userId)
+	if res.Error != nil {
+		return false, res.Error
+	}
+	var fc int64
+	if err := r.withCtx(ctx).Model(&BizUser{}).Select("fail_count").Where("id = ?", userId).Scan(&fc).Error; err != nil {
+		return false, err
+	}
+	return fc >= int64(maxFail), nil
 }
 
 func (r *Repo) Delete(ctx context.Context, ids []uint64) error {
@@ -132,12 +206,27 @@ func (r *Repo) TrimPasswordHistory(ctx context.Context, userId uint64, keep int)
 	if err != nil {
 		return err
 	}
-	// 2. 删除不在保留集中的历史
-	q := r.withCtx(ctx).Where("user_id = ?", userId)
-	if len(keepIds) > 0 {
-		q = q.Where("id NOT IN ?", keepIds)
+	// 2. 查出全部 id，删掉不在保留集中的（避免 NOT IN）
+	var allIds []uint64
+	if err := r.withCtx(ctx).Model(&PasswordHistory{}).Where("user_id = ?", userId).Pluck("id", &allIds).Error; err != nil {
+		return err
 	}
-	return q.Delete(&PasswordHistory{}).Error
+	keepSet := make(map[uint64]struct{}, len(keepIds))
+	for _, id := range keepIds {
+		keepSet[id] = struct{}{}
+	}
+	delIds := make([]uint64, 0)
+	for _, id := range allIds {
+		if _, ok := keepSet[id]; !ok {
+			delIds = append(delIds, id)
+		}
+	}
+	for _, part := range batchutil.Chunk(delIds, batchutil.InSize) {
+		if err := r.withCtx(ctx).Where("id IN ?", part).Delete(&PasswordHistory{}).Error; err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func (r *Repo) DeletePasswordHistoryByUserIds(ctx context.Context, userIds []uint64) error {

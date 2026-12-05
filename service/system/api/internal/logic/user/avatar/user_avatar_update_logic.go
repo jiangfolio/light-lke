@@ -77,9 +77,7 @@ func (l *UserAvatarUpdateLogic) UserAvatarUpdate(req *types.UserAvatarUpdateReq)
 	if oldKey == objectKey {
 		return nil
 	}
-	user.Avatar = objectKey
-	user.UpdatedBy = uid
-	if err := l.svcCtx.Repo.User.Save(l.ctx, user); err != nil {
+	if err := l.svcCtx.Repo.User.UpdateAvatar(l.ctx, uid, uid, objectKey); err != nil {
 		return err
 	}
 	operlog.SetSummary(l.ctx, "更新头像")

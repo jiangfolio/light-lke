@@ -2,9 +2,11 @@ package upload
 
 import (
 	"context"
+	"strings"
 	"time"
 
 	"github.com/jiangbyte/light-gozero/common/authctx"
+	"github.com/jiangbyte/light-gozero/common/convert"
 	"github.com/jiangbyte/light-gozero/common/errorx"
 	"github.com/jiangbyte/light-gozero/common/idconvert"
 	"github.com/jiangbyte/light-gozero/common/operlog"
@@ -13,7 +15,6 @@ import (
 	"github.com/jiangbyte/light-gozero/service/portal/api/internal/svc"
 	"github.com/jiangbyte/light-gozero/service/portal/api/internal/types"
 
-	"github.com/jiangbyte/light-gozero/common/convert"
 	"github.com/zeromicro/go-zero/core/logx"
 	"gorm.io/gorm"
 )
@@ -28,7 +29,7 @@ func NewFileUploadCompleteLogic(ctx context.Context, svcCtx *svc.ServiceContext)
 	return &FileUploadCompleteLogic{Logger: logx.WithContext(ctx), ctx: ctx, svcCtx: svcCtx}
 }
 
-// FileUploadComplete 合并分片并写入 biz_file。
+// FileUploadComplete 合并分片并写入 biz_file；会话状态 CAS，仅 avatar 可公开。
 func (l *FileUploadCompleteLogic) FileUploadComplete(req *types.FileUploadCompleteReq) (resp *types.FileUploadCompleteResp, err error) {
 	uid, _ := idconvert.ParseID(authctx.UserId(l.ctx))
 	if req.ObjectKey == "" || req.UploadId == "" {
@@ -76,31 +77,37 @@ func (l *FileUploadCompleteLogic) FileUploadComplete(req *types.FileUploadComple
 		return nil, storage.MapError(err)
 	}
 
-	row := &bizfile.BizFile{
-		ObjectKey:    sess.ObjectKey,
-		OriginalName: sess.OriginalName,
-		ContentType:  sess.ContentType,
-		SizeBytes:    uint64(info.Size),
-		MerkleSha256: info.Integrity.MerkleSHA256,
-		ChunkCount:   info.Integrity.ChunkCount,
-		Provider:     store.Provider(),
-		AccessMode:   store.AccessMode(),
-		BizType:      sess.BizType,
-		BizId:        sess.BizId,
-		CreatedBy:    uid,
-		UpdatedBy:    uid,
+	accessMode := storage.AccessPrivate
+	if strings.EqualFold(sess.BizType, "avatar") {
+		accessMode = storage.AccessPublic
 	}
-	if err := l.svcCtx.BizFile.Create(l.ctx, row); err != nil {
+	row := &bizfile.BizFile{
+		ObjectKey: sess.ObjectKey, OriginalName: sess.OriginalName, ContentType: sess.ContentType,
+		SizeBytes: uint64(info.Size), MerkleSha256: info.Integrity.MerkleSHA256, ChunkCount: info.Integrity.ChunkCount,
+		Provider: store.Provider(), AccessMode: accessMode, BizType: sess.BizType, BizId: sess.BizId,
+		CreatedBy: uid, UpdatedBy: uid,
+	}
+	// 短事务：落库元数据 + CAS 会话状态，防与 abort 竞态
+	if err := l.svcCtx.DB.WithContext(l.ctx).Transaction(func(tx *gorm.DB) error {
+		repo := bizfile.NewRepo(tx)
+		if err := repo.Create(l.ctx, row); err != nil {
+			return err
+		}
+		ok, e := repo.CasUploadStatus(l.ctx, req.UploadId, bizfile.UploadStatusUploading, bizfile.UploadStatusCompleted)
+		if e != nil {
+			return e
+		}
+		if !ok {
+			return errorx.New(409, "上传会话状态不允许此操作")
+		}
+		return nil
+	}); err != nil {
 		return nil, err
 	}
-	_ = l.svcCtx.BizFile.UpdateUploadStatus(l.ctx, req.UploadId, bizfile.UploadStatusCompleted)
 	operlog.SetSummary(l.ctx, "完成文件上传 "+sess.OriginalName)
 	return &types.FileUploadCompleteResp{
-		Id:           idconvert.FormatID(row.Id),
-		ObjectKey:    info.Key,
-		Size:         convert.Int64ToString(info.Size),
-		MerkleSha256: info.Integrity.MerkleSHA256,
-		ChunkCount:   convert.IntToString(info.Integrity.ChunkCount),
-		Url:          storage.AssemblePublicURL(store, info.Key),
+		Id: idconvert.FormatID(row.Id), ObjectKey: info.Key, Size: convert.Int64ToString(info.Size),
+		MerkleSha256: info.Integrity.MerkleSHA256, ChunkCount: convert.IntToString(info.Integrity.ChunkCount),
+		Url: storage.AssemblePublicURL(store, info.Key),
 	}, nil
 }

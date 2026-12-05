@@ -94,18 +94,27 @@ func (s *Store) Issue(ctx context.Context) (id, b64 string, err error) {
 	return id, b64, nil
 }
 
-// Verify 校验并删除；大小写不敏感。
+// luaCompareDel 匹配成功才删除；返回 1 成功、-1 不匹配、0 不存在。
+const luaCompareDel = `
+local v = redis.call('GET', KEYS[1])
+if not v then return 0 end
+if string.lower(v) ~= string.lower(ARGV[1]) then return -1 end
+redis.call('DEL', KEYS[1])
+return 1
+`
+
+// Verify 校验并删除；大小写不敏感；错码不烧有效码。
 func (s *Store) Verify(ctx context.Context, id, code string) bool {
 	if id == "" || code == "" {
 		return false
 	}
 	key := s.keyPrefix + id
-	val, err := s.rdb.GetCtx(ctx, key)
-	_, _ = s.rdb.DelCtx(ctx, key)
-	if err != nil || val == "" {
+	res, err := s.rdb.EvalCtx(ctx, luaCompareDel, []string{key}, strings.TrimSpace(code))
+	if err != nil {
 		return false
 	}
-	return strings.EqualFold(val, strings.TrimSpace(code))
+	n, ok := res.(int64)
+	return ok && n == 1
 }
 
 func stripDataURI(s string) string {

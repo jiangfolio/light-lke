@@ -7,6 +7,7 @@ import (
 
 	"github.com/jiangbyte/light-gozero/common/authctx"
 	"github.com/jiangbyte/light-gozero/common/convert"
+	"github.com/jiangbyte/light-gozero/common/errorx"
 	"github.com/jiangbyte/light-gozero/common/idconvert"
 	"github.com/jiangbyte/light-gozero/common/pageutil"
 	"github.com/jiangbyte/light-gozero/common/perm"
@@ -43,10 +44,14 @@ func (l *ConfigPageLogic) ConfigPage(req *types.ConfigPageReq) (resp *types.Conf
 		}
 		hasStatus = true
 	}
-	// 未指定分组时排除已有硬编码 KEY 管理页的分组；指定 group_name 时放行（供存储等专用页拉取）
+	// 未指定分组时排除托管分组；安全分组禁止经通用页点名读取；仅白名单命名分组可点名
 	var exclude []string
 	if req.GroupName == "" {
 		exclude = ManagedConfigGroups
+	} else if IsSecurityConfigGroup(req.GroupName) {
+		return nil, errorx.New(403, "请使用安全配置接口查询")
+	} else if !IsGeneralNamedConfigGroup(req.GroupName) {
+		return nil, errorx.New(403, "不支持的配置分组")
 	}
 	list, total, err := l.svcCtx.Repo.Config.Page(
 		l.ctx, req.GroupName, req.ConfigKey, status, hasStatus,
