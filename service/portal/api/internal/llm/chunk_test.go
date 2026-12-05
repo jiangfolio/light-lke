@@ -7,7 +7,7 @@ func TestChunkText(t *testing.T) {
 	if len(chunks) == 0 {
 		t.Fatal("expected chunks")
 	}
-	if len(chunks) > maxChunksPerFile {
+	if len(chunks) > 40 {
 		t.Fatalf("too many chunks: %d", len(chunks))
 	}
 }

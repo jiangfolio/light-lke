@@ -36,6 +36,8 @@ import (
 	"desc/file/upload/upload.api"
 	"desc/shortcut/shortcut.api"
 	"desc/biz/user/user.api"
+	"desc/biz/rag/kb/kb.api"
+	"desc/biz/rag/doc/doc.api"
 	"desc/session/session.api"
 )
 

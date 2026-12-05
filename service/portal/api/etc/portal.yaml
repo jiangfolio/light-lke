@@ -62,19 +62,20 @@ LLM:
   MaxAttachments: 6
   MaxAttachmentBytes: 10485760
   AllowedAttachmentExts: jpg,jpeg,png,gif,webp,txt,md,pdf
+  # 多模态：true 时需换 VL 模型（如 qwen3-vl-plus）；deepseek-chat 不支持识图
   VisionEnabled: false
 
 Embedding:
   BaseURL: ""
   APIKey: ""
-  Model: text-embedding-3-small
-  Dimension: 1536
+  Model: text-embedding-v3
+  Dimension: 1024
 
 Milvus:
-  # REST 基址（如 http://127.0.0.1:9091）；留空则跳过 RAG
-  Address: http://127.0.0.1:9091
+  # REST 基址（如 http://127.0.0.1:19530）；留空则跳过 RAG。鉴权时填 Username/Password（Bearer user:pass）
+  Address: http://127.0.0.1:19530
   Username: ""
   Password: ""
   DBName: default
-  Collection: portal_chat_chunks
+  Collection: portal_rag_chunks
   TopK: 5

@@ -2,6 +2,8 @@ package llm
 
 import (
 	"context"
+	"encoding/base64"
+	"fmt"
 	"io"
 	"path/filepath"
 	"strings"
@@ -16,6 +18,9 @@ import (
 	bizchat "github.com/jiangbyte/light-gozero/service/portal/api/internal/model/biz/chat"
 	bizfile "github.com/jiangbyte/light-gozero/service/portal/api/internal/model/biz/file"
 )
+
+// 内嵌进多模态请求的图片上限（base64 前）；过大易触发网关/模型限制。
+const maxVisionInlineBytes = 5 << 20
 
 // ChatService 封装 ChatModel + Prompt。
 type ChatService struct {
@@ -164,18 +169,10 @@ func buildUserMessage(
 			if !vision {
 				return nil, errorx.New(400, "当前模型未开启视觉能力，请勿上传图片或开启 VisionEnabled")
 			}
-			url := ""
-			if store != nil && store.Capabilities().PresignGet {
-				u, err := store.PresignGet(ctx, f.ObjectKey, presignTTL)
-				if err != nil {
-					return nil, errorx.New(500, "生成图片访问地址失败")
-				}
-				url = u
-			} else if store != nil && store.AccessMode() == storage.AccessPublic {
-				url = storage.AssemblePublicURL(store, f.ObjectKey)
-			}
-			if url == "" {
-				return nil, errorx.New(500, "无法获取图片地址，请配置 S3 预签名")
+			// 1. 优先 data URL：本地 MinIO/内网预签名对云端 VL 不可达
+			url, err := resolveVisionImageURL(ctx, store, f, presignTTL)
+			if err != nil {
+				return nil, err
 			}
 			parts = append(parts, schema.ChatMessagePart{
 				Type: schema.ChatMessagePartTypeImageURL,
@@ -199,6 +196,75 @@ func buildUserMessage(
 	return &schema.Message{Role: schema.User, MultiContent: parts}, nil
 }
 
+/**
+ * 解析多模态图片地址：内嵌 base64，失败再回落预签名/公网 URL。
+ */
+func resolveVisionImageURL(ctx context.Context, store storage.Store, f bizfile.BizFile, presignTTL time.Duration) (string, error) {
+	// 1. 从对象存储读入并编成 data URL（云端模型可直接消费）
+	if store != nil {
+		if dataURL, err := imageDataURL(ctx, store, f); err == nil && dataURL != "" {
+			return dataURL, nil
+		}
+	}
+	// 2. 回落：私有桶预签名或公网直链（需模型侧能访问该 URL）
+	if store != nil && store.Capabilities().PresignGet {
+		u, err := store.PresignGet(ctx, f.ObjectKey, presignTTL)
+		if err != nil {
+			return "", errorx.New(500, "生成图片访问地址失败")
+		}
+		if u != "" {
+			return u, nil
+		}
+	}
+	if store != nil && store.AccessMode() == storage.AccessPublic {
+		u := storage.AssemblePublicURL(store, f.ObjectKey)
+		if u != "" {
+			return u, nil
+		}
+	}
+	return "", errorx.New(500, "无法获取图片内容，请检查对象存储")
+}
+
+/**
+ * 将图片读成 data:<mime>;base64,...，供 OpenAI 兼容多模态接口使用。
+ */
+func imageDataURL(ctx context.Context, store storage.Store, f bizfile.BizFile) (string, error) {
+	// 1. 打开对象并限制读入体积
+	rc, _, err := store.Open(ctx, f.ObjectKey)
+	if err != nil {
+		return "", err
+	}
+	defer rc.Close()
+	limit := int64(maxVisionInlineBytes)
+	if f.SizeBytes > 0 && int64(f.SizeBytes) < limit {
+		limit = int64(f.SizeBytes) + 1
+	}
+	data, err := io.ReadAll(io.LimitReader(rc, limit+1))
+	if err != nil {
+		return "", err
+	}
+	if int64(len(data)) > int64(maxVisionInlineBytes) {
+		return "", errorx.New(400, "图片过大，无法送入视觉模型（请压缩至 5MB 以内）")
+	}
+	// 2. 推断 MIME，组装 data URL
+	mime := strings.ToLower(strings.TrimSpace(strings.Split(f.ContentType, ";")[0]))
+	if mime == "" || mime == "application/octet-stream" {
+		ext := strings.ToLower(strings.TrimPrefix(filepath.Ext(f.OriginalName), "."))
+		mime = storage.ContentTypeFromImageExt(ext)
+	}
+	if !strings.HasPrefix(mime, "image/") {
+		mime = "image/jpeg"
+	}
+	return fmt.Sprintf("data:%s;base64,%s", mime, base64.StdEncoding.EncodeToString(data)), nil
+}
+
+func truncateErrDetail(err error, max int) string {
+	if err == nil {
+		return ""
+	}
+	return TruncateRunes(err.Error(), max)
+}
+
 // Stream 调用模型流式输出，逐块回调；返回完整文本。
 func (s *ChatService) Stream(ctx context.Context, msgs []*schema.Message, onDelta func(string) error) (string, error) {
 	if err := s.EnsureReady(); err != nil {
@@ -206,7 +272,7 @@ func (s *ChatService) Stream(ctx context.Context, msgs []*schema.Message, onDelt
 	}
 	sr, err := s.model.Stream(ctx, msgs)
 	if err != nil {
-		return "", errorx.New(502, "模型请求失败")
+		return "", errorx.New(502, "模型请求失败: "+truncateErrDetail(err, 200))
 	}
 	defer sr.Close()
 
@@ -217,7 +283,7 @@ func (s *ChatService) Stream(ctx context.Context, msgs []*schema.Message, onDelt
 			if err == io.EOF {
 				break
 			}
-			return b.String(), errorx.New(502, "模型流式读取失败")
+			return b.String(), errorx.New(502, "模型流式读取失败: "+truncateErrDetail(err, 200))
 		}
 		if chunk == nil {
 			continue

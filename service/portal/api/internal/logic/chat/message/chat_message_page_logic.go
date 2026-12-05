@@ -2,6 +2,7 @@ package message
 
 import (
 	"context"
+	"encoding/json"
 	"time"
 
 	"github.com/jiangbyte/light-gozero/common/appcfg"
@@ -10,6 +11,7 @@ import (
 	"github.com/jiangbyte/light-gozero/common/errorx"
 	"github.com/jiangbyte/light-gozero/common/idconvert"
 	"github.com/jiangbyte/light-gozero/common/pageutil"
+	"github.com/jiangbyte/light-gozero/common/rag"
 	"github.com/jiangbyte/light-gozero/common/storage"
 	bizchat "github.com/jiangbyte/light-gozero/service/portal/api/internal/model/biz/chat"
 	bizfile "github.com/jiangbyte/light-gozero/service/portal/api/internal/model/biz/file"
@@ -121,6 +123,7 @@ func (l *ChatMessagePageLogic) ChatMessagePage(req *types.ChatMessagePageReq) (r
 			Role:        m.Role,
 			Content:     m.Content,
 			CreatedAt:   convert.TimeToString(m.CreatedAt),
+			Citations:   parseCitations(derefCitations(m.Citations)),
 			Attachments: atts,
 		})
 	}
@@ -130,6 +133,40 @@ func (l *ChatMessagePageLogic) ChatMessagePage(req *types.ChatMessagePageReq) (r
 		PageSize: convert.IntToString(pageSize),
 		Total:    convert.Int64ToString(total),
 	}, nil
+}
+
+func derefCitations(p *string) string {
+	if p == nil {
+		return ""
+	}
+	return *p
+}
+
+func parseCitations(raw string) []types.ChatCitationItem {
+	if raw == "" || raw == "null" {
+		return []types.ChatCitationItem{}
+	}
+	var cites []rag.Citation
+	if err := json.Unmarshal([]byte(raw), &cites); err != nil {
+		return []types.ChatCitationItem{}
+	}
+	out := make([]types.ChatCitationItem, 0, len(cites))
+	for _, c := range cites {
+		out = append(out, types.ChatCitationItem{
+			Id:        c.ID,
+			Ref:       c.Ref,
+			Scope:     c.Scope,
+			KbId:      c.KbID,
+			KbName:    c.KbName,
+			DocId:     c.DocID,
+			FileId:    c.FileID,
+			FileName:  c.FileName,
+			SessionId: c.SessionID,
+			Snippet:   c.Snippet,
+			Score:     c.Score,
+		})
+	}
+	return out
 }
 
 func resolveFileURL(ctx context.Context, store storage.Store, objectKey string, expire time.Duration) string {

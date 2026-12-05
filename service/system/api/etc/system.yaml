@@ -52,3 +52,19 @@ Redis:
 
 # 限流与存储（含 Local.Root / S3 密钥）均在 sys_config
 # Storage.AllowInsecurePublicURL 仅本地调试可选，默认 false
+
+# 知识库 RAG：密钥用环境变量覆盖
+Embedding:
+  BaseURL: ""
+  APIKey: ""
+  Model: text-embedding-v3
+  Dimension: 1024
+
+Milvus:
+  # REST 基址（如 http://127.0.0.1:19530）；留空则管理端索引不可用。鉴权时填 Username/Password
+  Address: ""
+  Username: ""
+  Password: ""
+  DBName: default
+  Collection: portal_rag_chunks
+  TopK: 5

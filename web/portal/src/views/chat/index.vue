@@ -13,7 +13,7 @@ import {
   XIcon,
 } from '@lucide/vue'
 import { useFileDialog } from '@vueuse/core'
-import { message } from 'antdv-next'
+import { message, Modal } from 'antdv-next'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 
@@ -51,9 +51,12 @@ import { http } from '@/lib/http'
 import { useUserStore } from '@/stores/user'
 import { uploadMultipartFile } from '@light/shared/file-upload'
 
+import type { ChatCitation } from '@/api/chat'
+
 import ChatAiActions from './components/chat-ai-actions.vue'
 import ChatMarkdown from './components/chat-markdown.vue'
 import ChatSidebar from './components/chat-sidebar.vue'
+import ChatSourcesPill from './components/chat-sources-pill.vue'
 import ChatUserActions from './components/chat-user-actions.vue'
 
 const router = useRouter()
@@ -81,20 +84,31 @@ const maxCount = 6
 
 type SessionItem = { key: string; label: string; group: string }
 
+/** 会话 ID 一律按十进制字符串处理，禁止 Number 化丢精度 */
+function normalizeSessionId(id: unknown): string {
+  const s = String(id ?? '').trim()
+  if (!/^\d{1,20}$/.test(s)) return ''
+  return s
+}
+
 const conversationItems = computed(() =>
-  sessions.value.map((s) => {
-    const updated = s.updated_at ? new Date(String(s.updated_at).replace(' ', 'T')) : new Date()
-    const today = new Date()
-    const isToday =
-      updated.getFullYear() === today.getFullYear() &&
-      updated.getMonth() === today.getMonth() &&
-      updated.getDate() === today.getDate()
-    return {
-      key: String(s.id),
-      label: s.title || '新对话',
-      group: isToday ? '今天' : '更早',
-    } satisfies SessionItem
-  }),
+  sessions.value
+    .map((s) => {
+      const key = normalizeSessionId(s?.id)
+      if (!key) return null
+      const updated = s.updated_at ? new Date(String(s.updated_at).replace(' ', 'T')) : new Date()
+      const today = new Date()
+      const isToday =
+        updated.getFullYear() === today.getFullYear() &&
+        updated.getMonth() === today.getMonth() &&
+        updated.getDate() === today.getDate()
+      return {
+        key,
+        label: s.title || '新对话',
+        group: isToday ? '今天' : '更早',
+      } satisfies SessionItem
+    })
+    .filter((x): x is SessionItem => Boolean(x)),
 )
 
 const groupedSessions = computed(() => {
@@ -140,6 +154,7 @@ async function loadMessages(sessionId: string) {
   messages.value = (data?.items || []).map((m: any) => ({
     ...m,
     _key: m.id,
+    _citations: Array.isArray(m.citations) ? m.citations : [],
   }))
   scrollBottom()
 }
@@ -178,10 +193,31 @@ async function onActiveChange(key: string) {
   closeSiderIfMobile()
 }
 
-async function removeSession(id: string) {
-  await chatApi.deleteChatSession(id)
-  if (activeKey.value === id) newChat()
-  await loadSessions()
+function removeSession(id: string) {
+  // 1. 入参固化为字符串 ID，避免异步后串台 / 精度丢失
+  const sid = normalizeSessionId(id)
+  if (!sid) {
+    message.error('会话 ID 无效')
+    return
+  }
+  Modal.confirm({
+    title: '删除对话？',
+    content: '删除后不可恢复，该会话下的消息与附件索引也会清除。',
+    okText: '删除',
+    okType: 'danger',
+    cancelText: '取消',
+    onOk: async () => {
+      try {
+        await chatApi.deleteChatSession(sid)
+        if (activeKey.value === sid) newChat()
+        await loadSessions()
+        message.success('已删除')
+      } catch (e: any) {
+        message.error(e?.message || '删除失败')
+        throw e
+      }
+    },
+  })
 }
 
 function revokeBlobUrl(url?: string) {
@@ -329,6 +365,11 @@ async function streamAssistantReply(opts: {
       fileIds: opts.fileIds || [],
       reuseUserMsgId: opts.reuseUserMsgId,
       signal: ctrl.signal,
+      onSources: (items) => {
+        const m = messages.value.find((x) => x._key === asstKey)
+        if (!m) return
+        m._citations = items || []
+      },
       onDelta: (delta) => {
         const m = messages.value.find((x) => x._key === asstKey)
         if (!m) return
@@ -462,8 +503,23 @@ function onAiFeedback(m: any, value: 'like' | 'dislike' | 'default') {
   m._feedback = value
 }
 
-function onAiSources() {
-  message.info('知识库引用来源即将开放')
+function citationsOf(m: any): ChatCitation[] {
+  const items = (m?._citations || m?.citations || []) as ChatCitation[]
+  return Array.isArray(items) ? items : []
+}
+
+function setSourcesOpen(m: any, open: boolean) {
+  m._sourcesOpen = open
+}
+
+/** 展开/收起回答下方 Sources */
+function onAiSources(m: any) {
+  const items = citationsOf(m)
+  if (!items.length) {
+    message.info('本轮未命中知识库')
+    return
+  }
+  setSourcesOpen(m, !m._sourcesOpen)
 }
 
 function onCancel() {
@@ -625,13 +681,20 @@ watch(activeKey, (v) => {
                         :content="m.content || ''"
                         :streaming="Boolean(m._streaming)"
                       />
+                      <ChatSourcesPill
+                        v-if="!m._streaming && !m._loading && citationsOf(m).length"
+                        :items="citationsOf(m)"
+                        :open="Boolean(m._sourcesOpen)"
+                        @update:open="(v) => setSourcesOpen(m, v)"
+                      />
                       <ChatAiActions
                         v-if="!m._streaming && !m._loading"
                         :content="m.content || ''"
                         :feedback="m._feedback || 'default'"
+                        :has-sources="citationsOf(m).length > 0"
                         @regenerate="onAiRegenerate(m)"
                         @feedback="(v) => onAiFeedback(m, v)"
-                        @sources="onAiSources"
+                        @sources="onAiSources(m)"
                       />
                     </template>
                   </MessageContent>
@@ -765,5 +828,6 @@ watch(activeKey, (v) => {
       </main>
 
     </div>
+
   </TooltipProvider>
 </template>

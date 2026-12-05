@@ -29,7 +29,21 @@ export function pageChatMessages(sessionId: string, page: number, pageSize: numb
   }) as Promise<any>
 }
 
-/** SSE 流式对话；onDelta/onDone/onError 由调用方处理。 */
+export type ChatCitation = {
+  id?: string
+  ref?: string
+  scope?: string
+  kb_id?: string
+  kb_name?: string
+  doc_id?: string
+  file_id?: string
+  file_name?: string
+  session_id?: string
+  snippet?: string
+  score?: number
+}
+
+/** SSE 流式对话；onDelta/onDone/onError/onSources 由调用方处理。 */
 export async function streamChatCompletions(opts: {
   sessionId?: string
   message: string
@@ -38,6 +52,7 @@ export async function streamChatCompletions(opts: {
   reuseUserMsgId?: string
   signal?: AbortSignal
   onDelta: (content: string) => void
+  onSources?: (items: ChatCitation[]) => void
   onDone: (data: { session_id: string; message_id: string; user_msg_id?: string }) => void
   onError: (message: string, data?: { session_id?: string }) => void
 }) {
@@ -92,6 +107,9 @@ export async function streamChatCompletions(opts: {
       }
       if (eventName === 'delta' && data?.content) {
         opts.onDelta(String(data.content))
+      } else if (eventName === 'sources') {
+        const items = Array.isArray(data?.items) ? (data.items as ChatCitation[]) : []
+        opts.onSources?.(items)
       } else if (eventName === 'done') {
         opts.onDone({
           session_id: String(data.session_id || ''),

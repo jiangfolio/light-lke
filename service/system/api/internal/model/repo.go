@@ -7,6 +7,7 @@ import (
 
 	"github.com/jiangbyte/light-gozero/service/system/api/internal/model/audit"
 	bizfile "github.com/jiangbyte/light-gozero/service/system/api/internal/model/biz/file"
+	bizknowledge "github.com/jiangbyte/light-gozero/service/system/api/internal/model/biz/knowledge"
 	bizuser "github.com/jiangbyte/light-gozero/service/system/api/internal/model/biz/user"
 	"github.com/jiangbyte/light-gozero/service/system/api/internal/model/config"
 	"github.com/jiangbyte/light-gozero/service/system/api/internal/model/dict"
@@ -25,6 +26,7 @@ type Repo struct {
 	Org      *org.Repo
 	User     *user.Repo
 	BizUser  *bizuser.Repo
+	BizRag   *bizknowledge.Repo
 	Role     *role.Repo
 	Resource *resource.Repo
 	Audit    *audit.Repo
@@ -42,6 +44,7 @@ func NewRepo(db *gorm.DB) *Repo {
 		Org:      org.NewRepo(db),
 		User:     user.NewRepo(db),
 		BizUser:  bizuser.NewRepo(db),
+		BizRag:   bizknowledge.NewRepo(db),
 		Role:     role.NewRepo(db),
 		Resource: resource.NewRepo(db),
 		Audit:    audit.NewRepo(db),

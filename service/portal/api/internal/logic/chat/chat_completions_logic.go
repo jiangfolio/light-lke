@@ -16,6 +16,7 @@ import (
 	"github.com/jiangbyte/light-gozero/common/batchutil"
 	"github.com/jiangbyte/light-gozero/common/errorx"
 	"github.com/jiangbyte/light-gozero/common/idconvert"
+	"github.com/jiangbyte/light-gozero/common/rag"
 	"github.com/jiangbyte/light-gozero/common/storage"
 	"github.com/jiangbyte/light-gozero/service/portal/api/internal/llm"
 	bizchat "github.com/jiangbyte/light-gozero/service/portal/api/internal/model/biz/chat"
@@ -159,18 +160,20 @@ func (l *ChatCompletionsLogic) StreamCompletions(w http.ResponseWriter, req *Com
 		l.indexAttachments(uid, sid, userMsgId, files, store)
 	}
 
-	// 5. 检索 + 组装消息
-	query := msg
-	if query == "" && len(files) > 0 {
-		query = files[0].OriginalName
-	}
+	// 5. 检索（主库 + 本会话）+ 组装消息；识图短问跳过，避免乱引用
+	var cites []rag.Citation
 	var retrievedExtra string
 	if l.svcCtx.ChatRAG != nil {
-		docs, rErr := l.svcCtx.ChatRAG.Retrieve(l.ctx, uid, query)
-		if rErr != nil {
-			l.Errorf("milvus retrieve: %v", rErr)
-		} else {
-			retrievedExtra = llm.FormatRetrievedContext(docs)
+		if query, ok := retrieveQuery(msg, files); ok {
+			var rErr error
+			cites, rErr = l.svcCtx.ChatRAG.RetrieveMerged(l.ctx, sid, query)
+			if rErr != nil {
+				l.Errorf("milvus retrieve: %v", rErr)
+				cites = nil
+			} else if len(cites) > 0 {
+				retrievedExtra = rag.FormatRetrievedContext(cites)
+				writeEvent("sources", map[string]any{"items": cites})
+			}
 		}
 	}
 	history, err := l.svcCtx.BizChat.ListRecentMessages(l.ctx, sid, chatSvc.HistoryLimit())
@@ -201,7 +204,7 @@ func (l *ChatCompletionsLogic) StreamCompletions(w http.ResponseWriter, req *Com
 	})
 	if err != nil {
 		if full != "" {
-			_, _ = l.saveAssistant(uid, sid, full)
+			_, _ = l.saveAssistant(uid, sid, full, cites)
 		}
 		if errors.Is(err, context.Canceled) || errors.Is(err, io.EOF) {
 			writeErrWithSession("请求已取消")
@@ -212,8 +215,8 @@ func (l *ChatCompletionsLogic) StreamCompletions(w http.ResponseWriter, req *Com
 		return
 	}
 
-	// 7. 落库助手消息
-	aid, err := l.saveAssistant(uid, sid, full)
+	// 7. 落库助手消息（含引用）
+	aid, err := l.saveAssistant(uid, sid, full, cites)
 	if err != nil {
 		l.Errorf("save assistant: %v", err)
 		writeErrWithSession("保存回复失败")
@@ -432,7 +435,8 @@ func (l *ChatCompletionsLogic) indexAttachments(uid, sid, msgId uint64, files []
 			continue
 		}
 		ext := strings.ToLower(strings.TrimPrefix(filepath.Ext(f.OriginalName), "."))
-		if !llm.IsIndexableExt(ext) {
+		// 图片走多模态视觉，不入文本向量，避免【图片】占位块污染召回
+		if llm.IsImageExt(ext) || !llm.IsIndexableExt(ext) {
 			_ = l.svcCtx.BizChat.UpdateMessageFileIndex(l.ctx, lk.Id, bizchat.IndexOK, "", 0)
 			continue
 		}
@@ -448,7 +452,16 @@ func (l *ChatCompletionsLogic) indexAttachments(uid, sid, msgId uint64, files []
 			continue
 		}
 		chunks := llm.ChunkText(text)
-		if err := l.svcCtx.ChatRAG.IndexChunks(l.ctx, uid, sid, f.Id, msgId, f.OriginalName, chunks); err != nil {
+		// 会话附件只写入 scope=session，不进主知识库
+		err = l.svcCtx.ChatRAG.IndexChunks(l.ctx, rag.IndexMeta{
+			Scope:     rag.ScopeSession,
+			UserID:    uid,
+			SessionID: sid,
+			FileID:    f.Id,
+			MessageID: msgId,
+			FileName:  f.OriginalName,
+		}, chunks)
+		if err != nil {
 			l.Errorf("index chunks file=%d: %v", f.Id, err)
 			_ = l.svcCtx.BizChat.UpdateMessageFileIndex(l.ctx, lk.Id, bizchat.IndexFail, "向量入库失败", 0)
 			continue
@@ -457,12 +470,22 @@ func (l *ChatCompletionsLogic) indexAttachments(uid, sid, msgId uint64, files []
 	}
 }
 
-func (l *ChatCompletionsLogic) saveAssistant(uid, sid uint64, content string) (uint64, error) {
+func (l *ChatCompletionsLogic) saveAssistant(uid, sid uint64, content string, cites []rag.Citation) (uint64, error) {
+	var citePtr *string
+	if len(cites) > 0 {
+		b, err := json.Marshal(cites)
+		if err != nil {
+			return 0, err
+		}
+		s := string(b)
+		citePtr = &s
+	}
 	m := &bizchat.ChatMessage{
 		SessionId: sid,
 		UserId:    uid,
 		Role:      bizchat.RoleAssistant,
 		Content:   content,
+		Citations: citePtr,
 	}
 	if err := l.svcCtx.BizChat.CreateMessage(l.ctx, m); err != nil {
 		return 0, err
@@ -532,4 +555,50 @@ func trimSpaceRunes(s string) string {
 		end -= size
 	}
 	return s[start:end]
+}
+
+/**
+ * retrieveQuery 决定是否走向量召回：识图短问不检索；禁止用文件名冒充查询。
+ */
+func retrieveQuery(msg string, files []bizfile.BizFile) (string, bool) {
+	// 1. 是否本轮带图（视觉优先）
+	hasImage := false
+	for _, f := range files {
+		ext := strings.ToLower(strings.TrimPrefix(filepath.Ext(f.OriginalName), "."))
+		if llm.IsImageExt(ext) {
+			hasImage = true
+			break
+		}
+	}
+	q := strings.TrimSpace(msg)
+	// 2. 带图且无实质检索意图：跳过召回，避免乱挂知识库来源
+	if hasImage && (q == "" || isWeakVisualQuery(q)) {
+		return "", false
+	}
+	if q == "" {
+		return "", false
+	}
+	return q, true
+}
+
+/**
+ * isWeakVisualQuery 判断是否为「看图说话」类短问。
+ */
+func isWeakVisualQuery(q string) bool {
+	n := strings.ToLower(strings.ReplaceAll(strings.TrimSpace(q), " ", ""))
+	n = strings.ReplaceAll(n, "　", "")
+	if n == "" {
+		return true
+	}
+	probes := []string{
+		"这是什么", "这是啥", "啥东西", "什么东西", "看看", "看下", "看一下",
+		"描述一下", "介绍一下这", "什么图", "这图", "图里", "图片里", "帮我看看",
+		"whatisthis", "what'sthis", "whatsthis", "describe", "describeit",
+	}
+	for _, p := range probes {
+		if n == p || (strings.HasPrefix(n, p) && utf8.RuneCountInString(n) <= 16) {
+			return true
+		}
+	}
+	return utf8.RuneCountInString(n) <= 4
 }

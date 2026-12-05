@@ -1,0 +1,89 @@
+syntax = "v1"
+
+type BizRagDocCreateReq {
+	KbId   string `json:"kb_id"`
+	Title  string `json:"title"`
+	FileId string `json:"file_id"`
+}
+
+type BizRagDocUpdateReq {
+	Id     string `json:"id"`
+	Title  string `json:"title,optional"`
+	Status string `json:"status,optional"`
+}
+
+type BizRagDocIdReq {
+	Id string `json:"id"`
+}
+
+type BizRagDocDetailReq {
+	Id string `form:"id"`
+}
+
+type BizRagDocItem {
+	Id          string `json:"id"`
+	KbId        string `json:"kb_id"`
+	Title       string `json:"title"`
+	FileId      string `json:"file_id"`
+	FileName    string `json:"file_name"`
+	Status      string `json:"status"`
+	IndexStatus string `json:"index_status"`
+	IndexError  string `json:"index_error"`
+	ChunkCount  string `json:"chunk_count"`
+	CreatedBy   string `json:"created_by"`
+	UpdatedBy   string `json:"updated_by"`
+	CreatedAt   string `json:"created_at"`
+	UpdatedAt   string `json:"updated_at"`
+}
+
+type BizRagChunkItem {
+	Id      string `json:"id"`
+	Index   string `json:"index"`
+	Content string `json:"content"`
+}
+
+type BizRagDocDetailResp {
+	Doc    BizRagDocItem     `json:"doc"`
+	Chunks []BizRagChunkItem `json:"chunks"`
+}
+
+type BizRagDocPageReq {
+	Page        string `form:"page"`
+	PageSize    string `form:"page_size"`
+	KbId        string `form:"kb_id"`
+	Title       string `form:"title,optional"`
+	Status      string `form:"status,optional"`
+	IndexStatus string `form:"index_status,optional"`
+}
+
+type BizRagDocPageResp {
+	Items    []BizRagDocItem `json:"items"`
+	Page     string          `json:"page"`
+	PageSize string          `json:"page_size"`
+	Total    string          `json:"total"`
+}
+
+@server (
+	prefix:     /api/v1
+	group:      biz/rag/doc
+	middleware: Auth,OperLog
+)
+service system {
+	@handler BizRagDocCreate
+	post /biz/rag/doc/create (BizRagDocCreateReq) returns (IdResp)
+
+	@handler BizRagDocUpdate
+	post /biz/rag/doc/update (BizRagDocUpdateReq)
+
+	@handler BizRagDocDelete
+	post /biz/rag/doc/delete (BizRagDocIdReq)
+
+	@handler BizRagDocReindex
+	post /biz/rag/doc/reindex (BizRagDocIdReq)
+
+	@handler BizRagDocDetail
+	get /biz/rag/doc/detail (BizRagDocDetailReq) returns (BizRagDocDetailResp)
+
+	@handler BizRagDocPage
+	get /biz/rag/doc/page (BizRagDocPageReq) returns (BizRagDocPageResp)
+}

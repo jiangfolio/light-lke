@@ -13,6 +13,8 @@ import (
 	auth "github.com/jiangbyte/light-gozero/service/system/api/internal/handler/auth"
 	authemail "github.com/jiangbyte/light-gozero/service/system/api/internal/handler/auth/email"
 	authpassword "github.com/jiangbyte/light-gozero/service/system/api/internal/handler/auth/password"
+	bizragdoc "github.com/jiangbyte/light-gozero/service/system/api/internal/handler/biz/rag/doc"
+	bizragkb "github.com/jiangbyte/light-gozero/service/system/api/internal/handler/biz/rag/kb"
 	bizuser "github.com/jiangbyte/light-gozero/service/system/api/internal/handler/biz/user"
 	config "github.com/jiangbyte/light-gozero/service/system/api/internal/handler/config"
 	configsecurity "github.com/jiangbyte/light-gozero/service/system/api/internal/handler/config/security"
@@ -244,6 +246,70 @@ func RegisterHandlers(server *rest.Server, serverCtx *svc.ServiceContext) {
 					Method:  http.MethodPost,
 					Path:    "/biz/user/update",
 					Handler: bizuser.BizUserUpdateHandler(serverCtx),
+				},
+			}...,
+		),
+		rest.WithPrefix("/api/v1"),
+	)
+
+	server.AddRoutes(
+		rest.WithMiddlewares(
+			[]rest.Middleware{serverCtx.Auth, serverCtx.OperLog},
+			[]rest.Route{
+				{
+					Method:  http.MethodPost,
+					Path:    "/biz/rag/kb/create",
+					Handler: bizragkb.BizRagKbCreateHandler(serverCtx),
+				},
+				{
+					Method:  http.MethodPost,
+					Path:    "/biz/rag/kb/delete",
+					Handler: bizragkb.BizRagKbDeleteHandler(serverCtx),
+				},
+				{
+					Method:  http.MethodGet,
+					Path:    "/biz/rag/kb/detail",
+					Handler: bizragkb.BizRagKbDetailHandler(serverCtx),
+				},
+				{
+					Method:  http.MethodGet,
+					Path:    "/biz/rag/kb/page",
+					Handler: bizragkb.BizRagKbPageHandler(serverCtx),
+				},
+				{
+					Method:  http.MethodPost,
+					Path:    "/biz/rag/kb/update",
+					Handler: bizragkb.BizRagKbUpdateHandler(serverCtx),
+				},
+				{
+					Method:  http.MethodPost,
+					Path:    "/biz/rag/doc/create",
+					Handler: bizragdoc.BizRagDocCreateHandler(serverCtx),
+				},
+				{
+					Method:  http.MethodPost,
+					Path:    "/biz/rag/doc/delete",
+					Handler: bizragdoc.BizRagDocDeleteHandler(serverCtx),
+				},
+				{
+					Method:  http.MethodGet,
+					Path:    "/biz/rag/doc/detail",
+					Handler: bizragdoc.BizRagDocDetailHandler(serverCtx),
+				},
+				{
+					Method:  http.MethodGet,
+					Path:    "/biz/rag/doc/page",
+					Handler: bizragdoc.BizRagDocPageHandler(serverCtx),
+				},
+				{
+					Method:  http.MethodPost,
+					Path:    "/biz/rag/doc/reindex",
+					Handler: bizragdoc.BizRagDocReindexHandler(serverCtx),
+				},
+				{
+					Method:  http.MethodPost,
+					Path:    "/biz/rag/doc/update",
+					Handler: bizragdoc.BizRagDocUpdateHandler(serverCtx),
 				},
 			}...,
 		),

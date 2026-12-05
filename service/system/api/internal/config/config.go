@@ -31,4 +31,20 @@ type Config struct {
 		Password string `json:",optional,env=SYSTEM_MAIL_PASSWORD"`
 		From     string `json:",optional,env=SYSTEM_MAIL_FROM"`
 	} `json:",optional"`
+	// Embedding 向量模型（知识库索引）；与 portal 同形。
+	Embedding struct {
+		BaseURL   string `json:",optional,env=SYSTEM_EMBEDDING_BASE_URL"`
+		APIKey    string `json:",optional,env=SYSTEM_EMBEDDING_API_KEY"`
+		Model     string `json:",optional,env=SYSTEM_EMBEDDING_MODEL"`
+		Dimension int    `json:",default=1024"`
+	} `json:",optional"`
+	// Milvus 向量库（知识库）。
+	Milvus struct {
+		Address    string `json:",optional,env=SYSTEM_MILVUS_ADDRESS"`
+		Username   string `json:",optional,env=SYSTEM_MILVUS_USERNAME"`
+		Password   string `json:",optional,env=SYSTEM_MILVUS_PASSWORD"`
+		DBName     string `json:",optional"`
+		Collection string `json:",optional"`
+		TopK       int    `json:",default=5"`
+	} `json:",optional"`
 }

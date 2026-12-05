@@ -11,6 +11,7 @@ import (
 	"github.com/jiangbyte/light-gozero/common/notify"
 	"github.com/jiangbyte/light-gozero/common/otp"
 	"github.com/jiangbyte/light-gozero/common/pwdcipher"
+	"github.com/jiangbyte/light-gozero/common/rag"
 	"github.com/jiangbyte/light-gozero/common/reauth"
 	"github.com/jiangbyte/light-gozero/common/session"
 	"github.com/jiangbyte/light-gozero/common/storage"
@@ -51,7 +52,7 @@ type ServiceContext struct {
 	Audit         *audit.Repo
 	FileStore     *storage.Manager
 	ChatService   *llm.ChatService
-	ChatRAG       *llm.ChatRAG
+	ChatRAG       *rag.Client
 	stopStorageGC func()
 }
 

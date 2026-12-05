@@ -46,7 +46,7 @@ type Config struct {
 		BaseURL   string `json:",optional,env=PORTAL_EMBEDDING_BASE_URL"`
 		APIKey    string `json:",optional,env=PORTAL_EMBEDDING_API_KEY"`
 		Model     string `json:",optional,env=PORTAL_EMBEDDING_MODEL"`
-		Dimension int    `json:",default=1536"`
+		Dimension int    `json:",default=1024"`
 	} `json:",optional"`
 	// Milvus 向量库（RAG）。
 	Milvus struct {

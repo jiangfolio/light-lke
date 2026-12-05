@@ -22,7 +22,7 @@ func sessionSelect() []string {
 }
 
 func messageSelect() []string {
-	return []string{"id", "session_id", "user_id", "role", "content", "created_at"}
+	return []string{"id", "session_id", "user_id", "role", "content", "citations", "created_at"}
 }
 
 func messageFileSelect() []string {

@@ -35,12 +35,27 @@ type ChatAttachmentItem struct {
 	IndexStatus string `json:"index_status"`
 }
 
+type ChatCitationItem struct {
+	Id        string  `json:"id"`
+	Ref       string  `json:"ref"`
+	Scope     string  `json:"scope"`
+	KbId      string  `json:"kb_id,omitempty"`
+	KbName    string  `json:"kb_name,omitempty"`
+	DocId     string  `json:"doc_id"`
+	FileId    string  `json:"file_id"`
+	FileName  string  `json:"file_name"`
+	SessionId string  `json:"session_id,omitempty"`
+	Snippet   string  `json:"snippet"`
+	Score     float64 `json:"score"`
+}
+
 type ChatMessageItem struct {
 	Id          string               `json:"id"`
 	SessionId   string               `json:"session_id"`
 	Role        string               `json:"role"`
 	Content     string               `json:"content"`
 	CreatedAt   string               `json:"created_at"`
+	Citations   []ChatCitationItem   `json:"citations"`
 	Attachments []ChatAttachmentItem `json:"attachments"`
 }
 

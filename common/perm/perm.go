@@ -79,6 +79,13 @@ const (
 	BizUserDetail = "biz:user:detail"
 	BizUserPage   = "biz:user:page"
 
+	BizRagPage    = "biz:rag:page"
+	BizRagDetail  = "biz:rag:detail"
+	BizRagCreate  = "biz:rag:create"
+	BizRagUpdate  = "biz:rag:update"
+	BizRagDelete  = "biz:rag:delete"
+	BizRagReindex = "biz:rag:reindex"
+
 	SystemSessionPage   = "system:session:page"
 	SystemSessionStats  = "system:session:stats"
 	SystemSessionTokens = "system:session:tokens"

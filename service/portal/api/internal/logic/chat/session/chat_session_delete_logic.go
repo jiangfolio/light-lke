@@ -48,7 +48,7 @@ func (l *ChatSessionDeleteLogic) ChatSessionDelete(req *types.ChatSessionDeleteR
 	}
 	// 3. 尽力删除向量点（失败只记日志）
 	if l.svcCtx.ChatRAG != nil {
-		if err := l.svcCtx.ChatRAG.DeleteBySession(l.ctx, uid, sid); err != nil {
+		if err := l.svcCtx.ChatRAG.DeleteBySession(l.ctx, sid); err != nil {
 			l.Errorf("delete milvus session chunks session=%d: %v", sid, err)
 		}
 	}

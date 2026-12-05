@@ -163,6 +163,116 @@ type BizUserUpdateReq struct {
 	Status   string `json:"status,optional"`
 }
 
+type BizRagKbCreateReq struct {
+	Name        string `json:"name"`
+	Description string `json:"description,optional"`
+	Status      string `json:"status,optional"`
+}
+
+type BizRagKbUpdateReq struct {
+	Id          string `json:"id"`
+	Name        string `json:"name,optional"`
+	Description string `json:"description,optional"`
+	Status      string `json:"status,optional"`
+}
+
+type BizRagKbIdReq struct {
+	Id string `json:"id"`
+}
+
+type BizRagKbDetailReq struct {
+	Id string `form:"id"`
+}
+
+type BizRagKbItem struct {
+	Id          string `json:"id"`
+	Name        string `json:"name"`
+	Description string `json:"description"`
+	Status      string `json:"status"`
+	DocCount    string `json:"doc_count"`
+	CreatedBy   string `json:"created_by"`
+	UpdatedBy   string `json:"updated_by"`
+	CreatedAt   string `json:"created_at"`
+	UpdatedAt   string `json:"updated_at"`
+}
+
+type BizRagKbPageReq struct {
+	Page     string `form:"page"`
+	PageSize string `form:"page_size"`
+	Name     string `form:"name,optional"`
+	Status   string `form:"status,optional"`
+}
+
+type BizRagKbPageResp struct {
+	Items    []BizRagKbItem `json:"items"`
+	Page     string         `json:"page"`
+	PageSize string         `json:"page_size"`
+	Total    string         `json:"total"`
+}
+
+type BizRagDocCreateReq struct {
+	KbId   string `json:"kb_id"`
+	Title  string `json:"title"`
+	FileId string `json:"file_id"`
+}
+
+type BizRagDocUpdateReq struct {
+	Id     string `json:"id"`
+	Title  string `json:"title,optional"`
+	Status string `json:"status,optional"`
+}
+
+type BizRagDocIdReq struct {
+	Id string `json:"id"`
+}
+
+type BizRagDocDetailReq struct {
+	Id string `form:"id"`
+}
+
+type BizRagDocItem struct {
+	Id          string `json:"id"`
+	KbId        string `json:"kb_id"`
+	Title       string `json:"title"`
+	FileId      string `json:"file_id"`
+	FileName    string `json:"file_name"`
+	Status      string `json:"status"`
+	IndexStatus string `json:"index_status"`
+	IndexError  string `json:"index_error"`
+	ChunkCount  string `json:"chunk_count"`
+	CreatedBy   string `json:"created_by"`
+	UpdatedBy   string `json:"updated_by"`
+	CreatedAt   string `json:"created_at"`
+	UpdatedAt   string `json:"updated_at"`
+}
+
+type BizRagChunkItem struct {
+	Id      string `json:"id"`
+	Index   string `json:"index"`
+	Content string `json:"content"`
+}
+
+type BizRagDocDetailResp struct {
+	Doc    BizRagDocItem     `json:"doc"`
+	Chunks []BizRagChunkItem `json:"chunks"`
+}
+
+type BizRagDocPageReq struct {
+	Page        string `form:"page"`
+	PageSize    string `form:"page_size"`
+	KbId        string `form:"kb_id"`
+	Title       string `form:"title,optional"`
+	Status      string `form:"status,optional"`
+	IndexStatus string `form:"index_status,optional"`
+}
+
+type BizRagDocPageResp struct {
+	Items    []BizRagDocItem `json:"items"`
+	Page     string          `json:"page"`
+	PageSize string          `json:"page_size"`
+	Total    string          `json:"total"`
+}
+
 type CaptchaResp struct {
 	CaptchaId    string `json:"captcha_id"`
 	CaptchaImage string `json:"captcha_image"`

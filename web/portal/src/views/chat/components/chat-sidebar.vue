@@ -1,6 +1,7 @@
 <script setup lang="ts">
 /**
  * 会话侧栏：新对话 + 分组列表 + 用户区（纯 shadcn）。
+ * 删除必须按会话 id 闭包捕获，禁止依赖不稳定的循环索引。
  */
 import { MessageCircleIcon, PanelLeftCloseIcon, PlusIcon, XIcon } from '@lucide/vue'
 
@@ -28,6 +29,13 @@ const emit = defineEmits<{
   select: [key: string]
   remove: [key: string]
 }>()
+
+/** 删除动作：用入参 id，避免菜单传送后闭包串台 */
+function onDelete(sessionId: string) {
+  const id = String(sessionId || '').trim()
+  if (!id) return
+  emit('remove', id)
+}
 </script>
 
 <template>
@@ -77,19 +85,27 @@ const emit = defineEmits<{
               >
                 {{ item.label }}
               </button>
-              <DropdownMenu>
+              <!-- 每行独立菜单 + 显式 sessionId，避免 Teleport 后串 id -->
+              <DropdownMenu :key="`menu-${item.key}`">
                 <DropdownMenuTrigger as-child>
                   <Button
                     variant="ghost"
                     size="icon-xs"
                     class="mr-1 opacity-0 group-hover:opacity-100 data-[state=open]:opacity-100"
                     aria-label="会话菜单"
+                    @click.stop
                   >
                     <span class="text-base leading-none">⋯</span>
                   </Button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  <DropdownMenuItem variant="destructive" @click="emit('remove', item.key)">
+                <DropdownMenuContent
+                  align="end"
+                  side="bottom"
+                  :side-offset="4"
+                  :collision-padding="12"
+                  class="z-[80] min-w-28 !w-auto"
+                >
+                  <DropdownMenuItem variant="destructive" @select="onDelete(item.key)">
                     删除
                   </DropdownMenuItem>
                 </DropdownMenuContent>

@@ -1,0 +1,70 @@
+syntax = "v1"
+
+type BizRagKbCreateReq {
+	Name        string `json:"name"`
+	Description string `json:"description,optional"`
+	Status      string `json:"status,optional"`
+}
+
+type BizRagKbUpdateReq {
+	Id          string `json:"id"`
+	Name        string `json:"name,optional"`
+	Description string `json:"description,optional"`
+	Status      string `json:"status,optional"`
+}
+
+type BizRagKbIdReq {
+	Id string `json:"id"`
+}
+
+type BizRagKbDetailReq {
+	Id string `form:"id"`
+}
+
+type BizRagKbItem {
+	Id          string `json:"id"`
+	Name        string `json:"name"`
+	Description string `json:"description"`
+	Status      string `json:"status"`
+	DocCount    string `json:"doc_count"`
+	CreatedBy   string `json:"created_by"`
+	UpdatedBy   string `json:"updated_by"`
+	CreatedAt   string `json:"created_at"`
+	UpdatedAt   string `json:"updated_at"`
+}
+
+type BizRagKbPageReq {
+	Page     string `form:"page"`
+	PageSize string `form:"page_size"`
+	Name     string `form:"name,optional"`
+	Status   string `form:"status,optional"`
+}
+
+type BizRagKbPageResp {
+	Items    []BizRagKbItem `json:"items"`
+	Page     string         `json:"page"`
+	PageSize string         `json:"page_size"`
+	Total    string         `json:"total"`
+}
+
+@server (
+	prefix:     /api/v1
+	group:      biz/rag/kb
+	middleware: Auth,OperLog
+)
+service system {
+	@handler BizRagKbCreate
+	post /biz/rag/kb/create (BizRagKbCreateReq) returns (IdResp)
+
+	@handler BizRagKbUpdate
+	post /biz/rag/kb/update (BizRagKbUpdateReq)
+
+	@handler BizRagKbDelete
+	post /biz/rag/kb/delete (BizRagKbIdReq)
+
+	@handler BizRagKbDetail
+	get /biz/rag/kb/detail (BizRagKbDetailReq) returns (BizRagKbItem)
+
+	@handler BizRagKbPage
+	get /biz/rag/kb/page (BizRagKbPageReq) returns (BizRagKbPageResp)
+}

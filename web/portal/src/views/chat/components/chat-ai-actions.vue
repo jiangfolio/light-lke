@@ -20,6 +20,8 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 const props = defineProps<{
   content: string
   feedback?: 'like' | 'dislike' | 'default'
+  /** 有检索引用时才展示知识库入口 */
+  hasSources?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -93,13 +95,13 @@ function toggleFeedback(value: 'like' | 'dislike') {
       <TooltipContent>无用</TooltipContent>
     </Tooltip>
 
-    <Tooltip>
+    <Tooltip v-if="hasSources">
       <TooltipTrigger as-child>
-        <Button variant="ghost" size="icon-sm" aria-label="知识库" @click="emit('sources')">
+        <Button variant="ghost" size="icon-sm" aria-label="引用列表" @click="emit('sources')">
           <DatabaseIcon />
         </Button>
       </TooltipTrigger>
-      <TooltipContent>知识库</TooltipContent>
+      <TooltipContent>引用列表</TooltipContent>
     </Tooltip>
   </MessageFooter>
 </template>

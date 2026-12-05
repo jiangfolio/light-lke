@@ -11,6 +11,7 @@ import (
 	"github.com/jiangbyte/light-gozero/common/notify"
 	"github.com/jiangbyte/light-gozero/common/otp"
 	"github.com/jiangbyte/light-gozero/common/pwdcipher"
+	"github.com/jiangbyte/light-gozero/common/rag"
 	"github.com/jiangbyte/light-gozero/common/rbac"
 	"github.com/jiangbyte/light-gozero/common/reauth"
 	"github.com/jiangbyte/light-gozero/common/session"
@@ -43,6 +44,7 @@ type ServiceContext struct {
 	RbacGuard     *rbac.Guard
 	Repo          *model.Repo
 	FileStore     *storage.Manager
+	RAG           *rag.Client
 	stopStorageGC func()
 }
 
@@ -154,6 +156,24 @@ func NewServiceContext(c config.Config) *ServiceContext {
 	}
 	stopGC := fileStore.StartExpiredGC(15 * time.Minute)
 
+	// 5. 知识库向量（可选）
+	ragClient, err := rag.New(context.Background(), rag.Config{
+		EmbeddingBaseURL: c.Embedding.BaseURL,
+		EmbeddingAPIKey:  c.Embedding.APIKey,
+		EmbeddingModel:   c.Embedding.Model,
+		Dimension:        c.Embedding.Dimension,
+		MilvusAddress:    c.Milvus.Address,
+		MilvusUsername:   c.Milvus.Username,
+		MilvusPassword:   c.Milvus.Password,
+		MilvusDBName:     c.Milvus.DBName,
+		MilvusCollection: c.Milvus.Collection,
+		TopK:             c.Milvus.TopK,
+	})
+	if err != nil {
+		logx.Errorf("init RAG failed (admin CRUD still available): %v", err)
+		ragClient = nil
+	}
+
 	return &ServiceContext{
 		Config:        c,
 		Auth:          authMw.Handle,
@@ -170,13 +190,20 @@ func NewServiceContext(c config.Config) *ServiceContext {
 		RbacGuard:     guard,
 		Repo:          repo,
 		FileStore:     fileStore,
+		RAG:           ragClient,
 		stopStorageGC: stopGC,
 	}
 }
 
 // Close 释放后台任务。
 func (s *ServiceContext) Close() {
-	if s != nil && s.stopStorageGC != nil {
+	if s == nil {
+		return
+	}
+	if s.stopStorageGC != nil {
 		s.stopStorageGC()
+	}
+	if s.RAG != nil {
+		s.RAG.Close(context.Background())
 	}
 }

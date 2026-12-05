@@ -82,7 +82,7 @@ const (
 	DefaultStorageS3Bucket            = "light-gozero"
 	DefaultStorageS3ForcePathStyle    = true
 	DefaultStorageS3PresignExpireSec  = 900
-	DefaultStorageAllowedExtensions   = "jpg,jpeg,png,gif,webp,bmp,pdf,txt,csv,doc,docx,xls,xlsx,ppt,pptx,zip,7z,mp3,mp4"
+	DefaultStorageAllowedExtensions   = "jpg,jpeg,png,gif,webp,bmp,pdf,txt,md,csv,doc,docx,xls,xlsx,ppt,pptx,zip,7z,mp3,mp4"
 )
 
 // PublicKeys 前端公开接口允许返回的配置键（硬编码白名单）。

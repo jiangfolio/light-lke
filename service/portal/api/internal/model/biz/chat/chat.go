@@ -34,6 +34,8 @@ type ChatMessage struct {
 	UserId    uint64    `gorm:"column:user_id;not null;default:0"`
 	Role      string    `gorm:"column:role;size:16;not null;default:''"`
 	Content   string    `gorm:"column:content;type:mediumtext;not null"`
+	// Citations 为 JSON 列：无引用时必须为 nil（写 NULL），禁止空字符串
+	Citations *string   `gorm:"column:citations;type:json" json:"citations"`
 	CreatedAt time.Time `gorm:"column:created_at"`
 }
 
