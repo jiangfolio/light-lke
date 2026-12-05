@@ -99,6 +99,40 @@ func (r *Repo) CreateMessage(ctx context.Context, row *ChatMessage) error {
 	return r.withCtx(ctx).Create(row).Error
 }
 
+// FindMessageById 按主键查消息。
+func (r *Repo) FindMessageById(ctx context.Context, id uint64) (*ChatMessage, error) {
+	var row ChatMessage
+	err := r.withCtx(ctx).Select(messageSelect()).Where("id = ?", id).First(&row).Error
+	if err != nil {
+		return nil, err
+	}
+	return &row, nil
+}
+
+// DeleteMessagesAfter 删除会话中 id 严格大于 fromId 的消息及其附件关联（重新生成时裁掉旧助手及后续轮次）。
+func (r *Repo) DeleteMessagesAfter(ctx context.Context, sessionId, fromId uint64) error {
+	// 1. 查出待删消息 ID（显式列，避免 SELECT *）
+	var ids []uint64
+	if err := r.withCtx(ctx).Model(&ChatMessage{}).
+		Where("session_id = ? AND id > ?", sessionId, fromId).
+		Pluck("id", &ids).Error; err != nil {
+		return err
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	// 2. 先删附件关联，再删消息本体
+	for _, batch := range batchutil.Chunk(ids, batchutil.InSize) {
+		if err := r.withCtx(ctx).Where("message_id IN ?", batch).Delete(&ChatMessageFile{}).Error; err != nil {
+			return err
+		}
+		if err := r.withCtx(ctx).Where("id IN ?", batch).Delete(&ChatMessage{}).Error; err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // PageMessages 按会话分页拉消息（时间正序）。
 func (r *Repo) PageMessages(ctx context.Context, sessionId uint64, offset, limit int) ([]ChatMessage, int64, error) {
 	q := r.withCtx(ctx).Model(&ChatMessage{}).Where("session_id = ?", sessionId)

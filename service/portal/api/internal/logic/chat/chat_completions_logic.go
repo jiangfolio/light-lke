@@ -36,9 +36,10 @@ func codeErrMsg(err error, fallback string) string {
 
 // CompletionsReq SSE 对话请求体。
 type CompletionsReq struct {
-	SessionId string   `json:"session_id"`
-	Message   string   `json:"message"`
-	FileIds   []string `json:"file_ids"`
+	SessionId      string   `json:"session_id"`
+	Message        string   `json:"message"`
+	FileIds        []string `json:"file_ids"`
+	ReuseUserMsgId string   `json:"reuse_user_msg_id"` // 重新生成：复用该用户消息，删除其后所有消息
 }
 
 type ChatCompletionsLogic struct {
@@ -51,7 +52,7 @@ func NewChatCompletionsLogic(ctx context.Context, svcCtx *svc.ServiceContext) *C
 	return &ChatCompletionsLogic{Logger: logx.WithContext(ctx), ctx: ctx, svcCtx: svcCtx}
 }
 
-// StreamCompletions 写 SSE：落库用户消息、索引附件、检索、流式生成、落库助手回复。
+// StreamCompletions 写 SSE：落库或复用用户消息、索引附件、检索、流式生成、落库助手回复。
 func (l *ChatCompletionsLogic) StreamCompletions(w http.ResponseWriter, req *CompletionsReq) {
 	flusher, ok := w.(http.Flusher)
 	if !ok {
@@ -86,31 +87,29 @@ func (l *ChatCompletionsLogic) StreamCompletions(w http.ResponseWriter, req *Com
 		return
 	}
 
+	reuseUserMsgId := strings.TrimSpace(req.ReuseUserMsgId)
 	msg := strings.TrimSpace(req.Message)
 	fileIds, err := normalizeFileIDs(req.FileIds)
 	if err != nil {
 		writeErr(err.Error())
 		return
 	}
-	if msg == "" && len(fileIds) == 0 {
-		writeErr("消息与附件不能同时为空")
-		return
-	}
-	if utf8.RuneCountInString(msg) > 8000 {
-		writeErr("消息过长")
-		return
-	}
 	chatSvc := l.svcCtx.ChatService
-	if len(fileIds) > chatSvc.MaxAttachments() {
-		writeErr("附件数量超出上限")
-		return
-	}
 
-	// 2. 校验文件归属与类型
-	files, err := l.loadAndValidateFiles(uid, fileIds)
-	if err != nil {
-		writeErr(codeErrMsg(err, "附件校验失败"))
-		return
+	// 普通发送：消息/附件至少一项；重新生成时正文与附件以库中用户消息为准
+	if reuseUserMsgId == "" {
+		if msg == "" && len(fileIds) == 0 {
+			writeErr("消息与附件不能同时为空")
+			return
+		}
+		if utf8.RuneCountInString(msg) > 8000 {
+			writeErr("消息过长")
+			return
+		}
+		if len(fileIds) > chatSvc.MaxAttachments() {
+			writeErr("附件数量超出上限")
+			return
+		}
 	}
 
 	store, err := l.svcCtx.FileStore.Get(l.ctx)
@@ -122,10 +121,23 @@ func (l *ChatCompletionsLogic) StreamCompletions(w http.ResponseWriter, req *Com
 		l.Infof("chat storage provider=%s (建议使用 s3)", store.Provider())
 	}
 
-	// 3. 解析或创建会话 + 短事务写用户消息（先落库，侧栏才有历史）
-	sid, userMsgId, err := l.persistUserTurn(uid, req.SessionId, msg, files)
+	// 2. 准备用户轮次：新建落库，或复用已有用户消息并裁掉其后内容（重新生成）
+	var sid, userMsgId uint64
+	var files []bizfile.BizFile
+	var skipIndex bool
+	if reuseUserMsgId != "" {
+		sid, userMsgId, msg, files, err = l.reuseUserTurn(uid, req.SessionId, reuseUserMsgId)
+		skipIndex = true
+	} else {
+		files, err = l.loadAndValidateFiles(uid, fileIds)
+		if err != nil {
+			writeErr(codeErrMsg(err, "附件校验失败"))
+			return
+		}
+		sid, userMsgId, err = l.persistUserTurn(uid, req.SessionId, msg, files)
+	}
 	if err != nil {
-		l.Errorf("persist user turn: %v", err)
+		l.Errorf("prepare user turn: %v", err)
 		writeErr(codeErrMsg(err, "保存消息失败"))
 		return
 	}
@@ -136,16 +148,18 @@ func (l *ChatCompletionsLogic) StreamCompletions(w http.ResponseWriter, req *Com
 		})
 	}
 
-	// 4. 模型就绪检查（会话已存在，配置缺失时前端仍能拉到历史）
+	// 3. 模型就绪检查（会话已存在，配置缺失时前端仍能拉到历史）
 	if err := chatSvc.EnsureReady(); err != nil {
 		writeErrWithSession(codeErrMsg(err, "对话服务不可用"))
 		return
 	}
 
-	// 5. 事务外：索引可向量化附件
-	l.indexAttachments(uid, sid, userMsgId, files, store)
+	// 4. 事务外：索引可向量化附件（重新生成时附件已索引过，跳过）
+	if !skipIndex {
+		l.indexAttachments(uid, sid, userMsgId, files, store)
+	}
 
-	// 6. 检索 + 组装消息
+	// 5. 检索 + 组装消息
 	query := msg
 	if query == "" && len(files) > 0 {
 		query = files[0].OriginalName
@@ -164,7 +178,7 @@ func (l *ChatCompletionsLogic) StreamCompletions(w http.ResponseWriter, req *Com
 		writeErrWithSession("加载历史失败")
 		return
 	}
-	// 去掉刚写入的本轮用户消息，避免重复
+	// 去掉本轮用户消息，避免与 BuildMessages 中当前轮重复
 	if len(history) > 0 && history[len(history)-1].Id == userMsgId {
 		history = history[:len(history)-1]
 	}
@@ -175,7 +189,7 @@ func (l *ChatCompletionsLogic) StreamCompletions(w http.ResponseWriter, req *Com
 		return
 	}
 
-	// 7. 流式生成
+	// 6. 流式生成
 	full, err := chatSvc.Stream(l.ctx, msgs, func(delta string) error {
 		select {
 		case <-l.ctx.Done():
@@ -198,7 +212,7 @@ func (l *ChatCompletionsLogic) StreamCompletions(w http.ResponseWriter, req *Com
 		return
 	}
 
-	// 8. 落库助手消息
+	// 7. 落库助手消息
 	aid, err := l.saveAssistant(uid, sid, full)
 	if err != nil {
 		l.Errorf("save assistant: %v", err)
@@ -248,6 +262,77 @@ func (l *ChatCompletionsLogic) loadAndValidateFiles(uid uint64, fileIds []uint64
 		out = append(out, f)
 	}
 	return out, nil
+}
+
+/**
+ * 重新生成：校验并复用已有用户消息，短事务删除其后消息/附件关联。
+ */
+func (l *ChatCompletionsLogic) reuseUserTurn(uid uint64, sessionIdStr, reuseUserMsgIdStr string) (sid, userMsgId uint64, msg string, files []bizfile.BizFile, err error) {
+	// 1. 解析用户消息 ID 并校验归属、角色
+	userMsgId, err = idconvert.ParseID(reuseUserMsgIdStr)
+	if err != nil || userMsgId == 0 {
+		return 0, 0, "", nil, errorx.New(400, "用户消息 ID 无效")
+	}
+	um, e := l.svcCtx.BizChat.FindMessageById(l.ctx, userMsgId)
+	if e != nil {
+		if e == gorm.ErrRecordNotFound {
+			return 0, 0, "", nil, errorx.New(404, "用户消息不存在")
+		}
+		return 0, 0, "", nil, e
+	}
+	if um.UserId != uid || um.Role != bizchat.RoleUser {
+		return 0, 0, "", nil, errorx.New(404, "用户消息不存在")
+	}
+	sid = um.SessionId
+
+	// 2. 会话须与请求一致且仍属当前用户
+	if strings.TrimSpace(sessionIdStr) != "" {
+		reqSid, pe := idconvert.ParseID(sessionIdStr)
+		if pe != nil || reqSid == 0 || reqSid != sid {
+			return 0, 0, "", nil, errorx.New(400, "会话与消息不匹配")
+		}
+	}
+	sess, e := l.svcCtx.BizChat.FindSessionById(l.ctx, sid)
+	if e != nil {
+		if e == gorm.ErrRecordNotFound {
+			return 0, 0, "", nil, errorx.New(404, "会话不存在")
+		}
+		return 0, 0, "", nil, e
+	}
+	if sess.UserId != uid || sess.Status != bizchat.SessionStatusActive {
+		return 0, 0, "", nil, errorx.New(404, "会话不存在")
+	}
+
+	// 3. 短事务：删除该用户消息之后的全部消息与附件关联，并刷新会话时间
+	err = l.svcCtx.BizChat.DB().WithContext(l.ctx).Transaction(func(tx *gorm.DB) error {
+		repo := bizchat.NewRepo(tx)
+		if e := repo.DeleteMessagesAfter(l.ctx, sid, userMsgId); e != nil {
+			return e
+		}
+		return repo.TouchSession(l.ctx, sid)
+	})
+	if err != nil {
+		return 0, 0, "", nil, err
+	}
+
+	// 4. 加载原用户消息正文与附件（供检索/组装）
+	msg = um.Content
+	links, e := l.svcCtx.BizChat.ListMessageFilesByMessageIds(l.ctx, []uint64{userMsgId})
+	if e != nil {
+		return 0, 0, "", nil, e
+	}
+	if len(links) == 0 {
+		return sid, userMsgId, msg, nil, nil
+	}
+	fids := make([]uint64, 0, len(links))
+	for _, lk := range links {
+		fids = append(fids, lk.FileId)
+	}
+	files, err = l.loadAndValidateFiles(uid, fids)
+	if err != nil {
+		return 0, 0, "", nil, err
+	}
+	return sid, userMsgId, msg, files, nil
 }
 
 func (l *ChatCompletionsLogic) persistUserTurn(uid uint64, sessionIdStr, msg string, files []bizfile.BizFile) (sid, userMsgId uint64, err error) {

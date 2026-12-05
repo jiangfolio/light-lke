@@ -1,13 +1,21 @@
 <script setup lang="ts">
 /**
- * 对话侧栏底部用户条：灰底圆角、头像 / 名称 / 更多，独立于顶栏 HeaderUserSpace。
+ * 对话侧栏底部用户条：AAvatar 失败回退首字，菜单用 shadcn Dropdown。
  */
-import { EllipsisOutlined } from '@antdv-next/icons'
+import { EllipsisIcon } from '@lucide/vue'
 import { message } from 'antdv-next'
 import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 
 import { profileAvatarUrl } from '@/api/profile'
+import { Button } from '@/components/ui/button'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
 import { useUserStore } from '@/stores/user'
 
 const vueRouter = useRouter()
@@ -21,98 +29,43 @@ const avatarSrc = computed(() => {
   if (!u?.id || !u.avatar) return ''
   return profileAvatarUrl(u.id, u.avatar)
 })
+const avatarText = computed(() => displayName.value.slice(0, 1))
 
 async function onLogout() {
   await userStore.logout(true)
   message.success('已退出登录')
   await vueRouter.replace('/login')
 }
-
-function onMenuClick(info: { key: string | number }) {
-  const key = String(info.key)
-  if (key === 'logout') {
-    void onLogout()
-    return
-  }
-  if (key === 'profile' || key === 'password') {
-    vueRouter.push({ path: '/profile', query: key === 'password' ? { tab: 'password' } : {} })
-  }
-}
-
-const userMenuItems = [
-  { key: 'profile', label: '个人中心' },
-  { key: 'password', label: '修改密码' },
-  { type: 'divider' as const },
-  { key: 'logout', label: '退出登录' },
-]
 </script>
 
 <template>
-  <div class="chat-user-space">
-    <ADropdown :menu="{ items: userMenuItems, onClick: onMenuClick }" placement="topLeft">
-      <button type="button" class="chat-user-trigger" :title="displayName">
-        <AAvatar
-          class="chat-user-avatar"
-          :size="28"
-          :src="avatarSrc || undefined"
-          style="background: #1677ff"
+  <div
+    class="group flex w-full items-center gap-2 rounded-lg px-2 py-1.5 transition-colors hover:bg-sidebar-accent"
+  >
+    <!-- AAvatar：图片失败自动回退到插槽首字，避免裂图 -->
+    <AAvatar :size="32" :src="avatarSrc || undefined" style="background: #1677ff; flex-shrink: 0">
+      {{ avatarText }}
+    </AAvatar>
+    <div class="min-w-0 flex-1 truncate text-sm font-medium">{{ displayName }}</div>
+    <DropdownMenu>
+      <DropdownMenuTrigger as-child>
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          class="opacity-0 group-hover:opacity-100 data-[state=open]:opacity-100"
+          aria-label="用户菜单"
         >
-          {{ displayName.slice(0, 1) }}
-        </AAvatar>
-        <span class="chat-user-name">{{ displayName }}</span>
-        <EllipsisOutlined class="chat-user-more" />
-      </button>
-    </ADropdown>
+          <EllipsisIcon />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" class="w-40">
+        <DropdownMenuItem @click="vueRouter.push('/profile')">个人中心</DropdownMenuItem>
+        <DropdownMenuItem @click="vueRouter.push({ path: '/profile', query: { tab: 'password' } })">
+          修改密码
+        </DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem variant="destructive" @click="onLogout">退出登录</DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   </div>
 </template>
-
-<style scoped lang="less">
-.chat-user-space {
-  width: 100%;
-}
-
-.chat-user-space :deep(.ant-dropdown-trigger) {
-  width: 100%;
-}
-
-.chat-user-trigger {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-  margin: 0;
-  padding: 8px 12px;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  cursor: pointer;
-  min-height: 44px;
-  box-sizing: border-box;
-
-  &:hover {
-    background: var(--ant-color-fill-tertiary, #f2f3f5);
-  }
-}
-
-.chat-user-avatar {
-  flex-shrink: 0;
-}
-
-.chat-user-name {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  text-align: start;
-  font-size: 14px;
-  line-height: 22px;
-  color: rgba(0, 0, 0, 0.65);
-}
-
-.chat-user-more {
-  flex-shrink: 0;
-  font-size: 16px;
-  color: rgba(0, 0, 0, 0.45);
-}
-</style>

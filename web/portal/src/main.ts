@@ -5,10 +5,8 @@ import App from './App.vue'
 import router from './router'
 
 import 'antdv-next/dist/reset.css'
-import '@antdv-next/x-markdown/themes/index.css'
-import '@antdv-next/x-markdown/themes/light.css'
+import '@comark/plugin-katex/katex.css'
 import './style.css'
-// @antdv-next/x 组件样式随 antdv-next 主题；如需可再补 X 专属 css
 
 if (import.meta.env.VITE_APP_TITLE) {
   document.title = import.meta.env.VITE_APP_TITLE

@@ -34,6 +34,8 @@ export async function streamChatCompletions(opts: {
   sessionId?: string
   message: string
   fileIds?: string[]
+  /** 重新生成：复用该用户消息 ID，后端删除其后消息且不再新建用户轮次 */
+  reuseUserMsgId?: string
   signal?: AbortSignal
   onDelta: (content: string) => void
   onDone: (data: { session_id: string; message_id: string; user_msg_id?: string }) => void
@@ -49,7 +51,8 @@ export async function streamChatCompletions(opts: {
     body: JSON.stringify({
       session_id: opts.sessionId || undefined,
       message: opts.message,
-      file_ids: opts.fileIds || [],
+      file_ids: opts.reuseUserMsgId ? [] : opts.fileIds || [],
+      reuse_user_msg_id: opts.reuseUserMsgId || undefined,
     }),
     signal: opts.signal,
   })
