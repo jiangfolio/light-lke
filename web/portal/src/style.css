@@ -24,13 +24,13 @@
   /* 全局细淡滚动条（Firefox） */
   * {
     scrollbar-width: thin;
-    scrollbar-color: var(--ant-color-text-quaternary, rgba(0, 0, 0, 0.22)) transparent;
+    scrollbar-color: rgba(0, 0, 0, 0.14) transparent;
   }
 
   /* 全局细淡滚动条（Chromium / WebKit） */
   *::-webkit-scrollbar {
-    width: 6px;
-    height: 6px;
+    width: 4px;
+    height: 4px;
   }
 
   *::-webkit-scrollbar-track {
@@ -39,11 +39,11 @@
 
   *::-webkit-scrollbar-thumb {
     border-radius: 999px;
-    background: var(--ant-color-text-quaternary, rgba(0, 0, 0, 0.22));
+    background: rgba(0, 0, 0, 0.14);
   }
 
   *::-webkit-scrollbar-thumb:hover {
-    background: var(--ant-color-text-tertiary, rgba(0, 0, 0, 0.35));
+    background: rgba(0, 0, 0, 0.28);
   }
 
   *::-webkit-scrollbar-corner {
@@ -65,7 +65,7 @@
    注意必须写在 @layer 外：cssinjs 注入的是非 layer 样式且高度带 !important，
    layer 内的 !important 优先级被反转，会输给 layer 外 */
 .ant-table-wrapper .ant-table-sticky-scroll.ant-table-sticky-scroll {
-  height: 6px !important;
+  height: 4px !important;
   background: transparent;
   border-top: 0;
   opacity: 1;
@@ -74,9 +74,9 @@
 .ant-table-wrapper
   .ant-table-sticky-scroll
   .ant-table-sticky-scroll-bar.ant-table-sticky-scroll-bar {
-  height: 6px;
+  height: 4px;
   border-radius: 999px;
-  background: var(--ant-color-text-quaternary, rgba(0, 0, 0, 0.22));
+  background: rgba(0, 0, 0, 0.14);
 }
 
 .ant-table-wrapper

@@ -122,9 +122,15 @@ importers:
 
   portal:
     dependencies:
+      '@antdv-next/icons':
+        specifier: ^1.1.2
+        version: 1.1.2(vue@3.5.46(typescript@6.0.3))
       '@antdv-next/x':
         specifier: ^1.2.9
         version: 1.2.9(antdv-next@1.8.3(vue@3.5.46(typescript@6.0.3)))(vue@3.5.46(typescript@6.0.3))
+      '@antdv-next/x-markdown':
+        specifier: ^0.3.1
+        version: 0.3.1(vue@3.5.46(typescript@6.0.3))
       '@light/shared':
         specifier: workspace:*
         version: link:../shared
@@ -276,6 +282,11 @@ packages:
     resolution: {integrity: sha512-Ul4me4fx72VqA9xPYf9JVjlHq1PXO4JWGJGDtr9vPZfZYowFWDMjd7NeME1APYrJosVTMbJsArRMURbEGwbliA==}
     peerDependencies:
       vue: '>=3.2.0'
+
+  '@antdv-next/x-markdown@0.3.1':
+    resolution: {integrity: sha512-xVqxLVk16TAG/Ew52+HvgtRNfTBSFlVpo1aSITjOXE1aupTh5OqHjpKbu10yZX09mqcfUcSa9fg+B4J1E3kwMg==}
+    peerDependencies:
+      vue: '>=3.5.0'
 
   '@antdv-next/x@1.2.9':
     resolution: {integrity: sha512-brVo3scDStTH6cw5asbN/NN9dJj/NPHhcD+3h1K3F8eB5z8oy3znGT2ISTPQf3PoIhkhAAUVXw0w8h79y9D2SA==}
@@ -2649,6 +2660,13 @@ snapshots:
       '@ant-design/colors': 7.2.1
       '@ant-design/icons-svg': 4.6.0
       '@v-c/util': 1.4.3(vue@3.5.46(typescript@6.0.3))
+      vue: 3.5.46(typescript@6.0.3)
+
+  '@antdv-next/x-markdown@0.3.1(vue@3.5.46(typescript@6.0.3))':
+    dependencies:
+      dompurify: 3.5.1
+      katex: 0.16.47
+      marked: 16.4.2
       vue: 3.5.46(typescript@6.0.3)
 
   '@antdv-next/x@1.2.9(antdv-next@1.8.3(vue@3.5.46(typescript@6.0.3)))(vue@3.5.46(typescript@6.0.3))':

@@ -1,10 +1,27 @@
 <script setup lang="ts">
+import type { DropdownProps } from 'antdv-next'
 import { message } from 'antdv-next'
 import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 
 import { profileAvatarUrl } from '@/api/profile'
 import { useUserStore } from '@/stores/user'
+
+withDefaults(
+  defineProps<{
+    /** 下拉菜单位置；侧栏底部建议 topLeft */
+    placement?: DropdownProps['placement']
+    /** 头像尺寸 */
+    avatarSize?: number
+    /** 窄屏仍显示用户名（对话侧栏） */
+    alwaysShowName?: boolean
+  }>(),
+  {
+    placement: 'bottomRight',
+    avatarSize: 28,
+    alwaysShowName: false,
+  },
+)
 
 const vueRouter = useRouter()
 const userStore = useUserStore()
@@ -44,9 +61,14 @@ const userMenuItems = [
 </script>
 
 <template>
-  <ADropdown :menu="{ items: userMenuItems, onClick: onMenuClick }" placement="bottomRight">
-    <button type="button" class="user-trigger" :title="displayName">
-      <AAvatar :size="28" :src="avatarSrc || undefined" style="background: #1677ff">
+  <ADropdown :menu="{ items: userMenuItems, onClick: onMenuClick }" :placement="placement">
+    <button
+      type="button"
+      class="user-trigger"
+      :class="{ 'always-name': alwaysShowName }"
+      :title="displayName"
+    >
+      <AAvatar :size="avatarSize" :src="avatarSrc || undefined" style="background: #1677ff">
         {{ displayName.slice(0, 1) }}
       </AAvatar>
       <span class="user-name">{{ displayName }}</span>
@@ -67,6 +89,7 @@ const userMenuItems = [
   cursor: pointer;
   min-height: 36px;
   flex-shrink: 0;
+  max-width: 100%;
 
   &:hover {
     background: rgba(0, 0, 0, 0.04);
@@ -74,7 +97,7 @@ const userMenuItems = [
 }
 
 .user-name {
-  max-width: 110px;
+  max-width: 140px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -83,11 +106,11 @@ const userMenuItems = [
 }
 
 @media (max-width: 640px) {
-  .user-name {
+  .user-trigger:not(.always-name) .user-name {
     display: none;
   }
 
-  .user-trigger {
+  .user-trigger:not(.always-name) {
     padding: 4px;
   }
 }

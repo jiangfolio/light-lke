@@ -30,3 +30,11 @@ export function completeFileUpload(data: {
 export function abortFileUpload(data: { object_key: string; upload_id: string }) {
   return http.post('/api/v1/file/upload/abort', data) as Promise<any>
 }
+
+/** 取可访问下载地址（私有桶为预签名；公开桶为公开 URL）。 */
+export function getFileDownloadUrl(id: string) {
+  return http.get('/api/v1/file/download_url', { params: { id } }) as Promise<{
+    download_url?: string
+    expires_at?: string
+  }>
+}

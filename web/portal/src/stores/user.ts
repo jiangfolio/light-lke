@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 
 import * as authApi from '@/api/auth'
+import { fetchMe } from '@/api/profile'
 import { clearToken, getToken, getUserInfo, setToken, setUserInfo } from '@/lib/auth-token'
 import { encryptPassword } from '@/lib/crypto/sm2'
 
@@ -106,6 +107,21 @@ export const useUserStore = defineStore('user', () => {
     mustChangePassword.value = localStorage.getItem(MUST_CHANGE_KEY) === '1'
   }
 
+  /** 从 profile/me 刷新昵称与头像，供顶栏/对话侧栏用户区展示。 */
+  async function refreshProfile() {
+    if (!token.value) return null
+    const detail = await fetchMe()
+    const next: LoginUser = {
+      id: String(detail?.id || userInfo.value?.id || ''),
+      username: String(detail?.username || userInfo.value?.username || ''),
+      nickname: String(detail?.nickname || userInfo.value?.nickname || ''),
+      avatar: detail?.avatar || userInfo.value?.avatar || '',
+    }
+    userInfo.value = next
+    setUserInfo(next)
+    return next
+  }
+
   function clearMustChange() {
     mustChangePassword.value = false
     localStorage.setItem(MUST_CHANGE_KEY, '0')
@@ -121,6 +137,7 @@ export const useUserStore = defineStore('user', () => {
     register,
     logout,
     hydrateFromStorage,
+    refreshProfile,
     clearMustChange,
   }
 })

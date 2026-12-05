@@ -32,7 +32,7 @@ const (
 // BizFileUpload 门户文件上传会话。
 type BizFileUpload struct {
 	Id           uint64    `gorm:"column:id;primaryKey;autoIncrement" json:"id"`
-	UploadId     string    `gorm:"column:upload_id;size:64;not null;default:''" json:"upload_id"`
+	UploadId     string    `gorm:"column:upload_id;size:255;not null;default:''" json:"upload_id"`
 	ObjectKey    string    `gorm:"column:object_key;size:512;not null;default:''" json:"object_key"`
 	OriginalName string    `gorm:"column:original_name;size:255;not null;default:''" json:"original_name"`
 	ContentType  string    `gorm:"column:content_type;size:128;not null;default:''" json:"content_type"`

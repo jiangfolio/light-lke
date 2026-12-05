@@ -1,6 +1,7 @@
 # Local overrides (secrets)
 **/etc/*-local.yaml
 **/etc/system.local.yaml
+**/etc/portal.local.yaml
 
 # =========== Go ===========
 *.exe

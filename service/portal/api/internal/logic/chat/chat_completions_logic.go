@@ -75,7 +75,7 @@ func (l *ChatCompletionsLogic) StreamCompletions(w http.ResponseWriter, req *Com
 		writeEvent("error", map[string]string{"message": msg})
 	}
 
-	// 1. 鉴权与入参
+	// 1. 鉴权与入参（模型可用性放到落库之后检查，保证失败也能留下会话历史）
 	uid, _ := idconvert.ParseID(authctx.UserId(l.ctx))
 	if uid == 0 {
 		writeErr("未登录或登录已失效")
@@ -83,10 +83,6 @@ func (l *ChatCompletionsLogic) StreamCompletions(w http.ResponseWriter, req *Com
 	}
 	if l.svcCtx.ChatService == nil {
 		writeErr("对话服务未初始化")
-		return
-	}
-	if err := l.svcCtx.ChatService.EnsureReady(); err != nil {
-		writeErr(codeErrMsg(err, "对话服务不可用"))
 		return
 	}
 
@@ -126,18 +122,30 @@ func (l *ChatCompletionsLogic) StreamCompletions(w http.ResponseWriter, req *Com
 		l.Infof("chat storage provider=%s (建议使用 s3)", store.Provider())
 	}
 
-	// 3. 解析或创建会话 + 短事务写用户消息
+	// 3. 解析或创建会话 + 短事务写用户消息（先落库，侧栏才有历史）
 	sid, userMsgId, err := l.persistUserTurn(uid, req.SessionId, msg, files)
 	if err != nil {
 		l.Errorf("persist user turn: %v", err)
 		writeErr(codeErrMsg(err, "保存消息失败"))
 		return
 	}
+	writeErrWithSession := func(m string) {
+		writeEvent("error", map[string]string{
+			"message":    m,
+			"session_id": idconvert.FormatID(sid),
+		})
+	}
 
-	// 4. 事务外：索引可向量化附件
+	// 4. 模型就绪检查（会话已存在，配置缺失时前端仍能拉到历史）
+	if err := chatSvc.EnsureReady(); err != nil {
+		writeErrWithSession(codeErrMsg(err, "对话服务不可用"))
+		return
+	}
+
+	// 5. 事务外：索引可向量化附件
 	l.indexAttachments(uid, sid, userMsgId, files, store)
 
-	// 5. 检索 + 组装消息
+	// 6. 检索 + 组装消息
 	query := msg
 	if query == "" && len(files) > 0 {
 		query = files[0].OriginalName
@@ -153,7 +161,7 @@ func (l *ChatCompletionsLogic) StreamCompletions(w http.ResponseWriter, req *Com
 	}
 	history, err := l.svcCtx.BizChat.ListRecentMessages(l.ctx, sid, chatSvc.HistoryLimit())
 	if err != nil {
-		writeErr("加载历史失败")
+		writeErrWithSession("加载历史失败")
 		return
 	}
 	// 去掉刚写入的本轮用户消息，避免重复
@@ -163,11 +171,11 @@ func (l *ChatCompletionsLogic) StreamCompletions(w http.ResponseWriter, req *Com
 	presignSec := l.svcCtx.AppConfig.GetInt(l.ctx, appcfg.KeyStorageS3PresignExpireSeconds, appcfg.DefaultStorageS3PresignExpireSec)
 	msgs, err := chatSvc.BuildMessages(l.ctx, retrievedExtra, history, msg, files, store, time.Duration(presignSec)*time.Second)
 	if err != nil {
-		writeErr(codeErrMsg(err, "组装对话失败"))
+		writeErrWithSession(codeErrMsg(err, "组装对话失败"))
 		return
 	}
 
-	// 6. 流式生成
+	// 7. 流式生成
 	full, err := chatSvc.Stream(l.ctx, msgs, func(delta string) error {
 		select {
 		case <-l.ctx.Done():
@@ -182,19 +190,19 @@ func (l *ChatCompletionsLogic) StreamCompletions(w http.ResponseWriter, req *Com
 			_, _ = l.saveAssistant(uid, sid, full)
 		}
 		if errors.Is(err, context.Canceled) || errors.Is(err, io.EOF) {
-			writeErr("请求已取消")
+			writeErrWithSession("请求已取消")
 		} else {
 			l.Errorf("stream chat: %v", err)
-			writeErr(codeErrMsg(err, "生成失败"))
+			writeErrWithSession(codeErrMsg(err, "生成失败"))
 		}
 		return
 	}
 
-	// 7. 落库助手消息
+	// 8. 落库助手消息
 	aid, err := l.saveAssistant(uid, sid, full)
 	if err != nil {
 		l.Errorf("save assistant: %v", err)
-		writeErr("保存回复失败")
+		writeErrWithSession("保存回复失败")
 		return
 	}
 	writeEvent("done", map[string]string{

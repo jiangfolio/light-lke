@@ -37,7 +37,7 @@ export async function streamChatCompletions(opts: {
   signal?: AbortSignal
   onDelta: (content: string) => void
   onDone: (data: { session_id: string; message_id: string; user_msg_id?: string }) => void
-  onError: (message: string) => void
+  onError: (message: string, data?: { session_id?: string }) => void
 }) {
   const token = getToken()
   const resp = await fetch('/api/v1/chat/completions', {
@@ -96,7 +96,9 @@ export async function streamChatCompletions(opts: {
           user_msg_id: data.user_msg_id ? String(data.user_msg_id) : undefined,
         })
       } else if (eventName === 'error') {
-        opts.onError(String(data?.message || '生成失败'))
+        opts.onError(String(data?.message || '生成失败'), {
+          session_id: data?.session_id ? String(data.session_id) : undefined,
+        })
       }
     }
   }
