@@ -42,9 +42,9 @@ type AuditLoginExportReq {
 )
 service system {
 	@handler AuditLoginPage
-	get /audit/login_page (AuditLoginPageReq) returns (AuditLoginPageResp)
+	get /audit/login/page (AuditLoginPageReq) returns (AuditLoginPageResp)
 
 	// CSV 导出：handler 内写 text/csv 流，勿改回 OkJson 包络
 	@handler AuditLoginExport
-	get /audit/login_export (AuditLoginExportReq)
+	get /audit/login/export (AuditLoginExportReq)
 }

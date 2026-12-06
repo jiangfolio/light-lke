@@ -14,9 +14,9 @@ import {
   formatPasswordPolicyHint,
   parseAuthPublicPolicy,
   validateNewPassword,
-} from '@/lib/auth-policy'
-import { encryptPassword } from '@/lib/crypto/sm2'
-import { fetchAllPages } from '@/lib/tree'
+} from '@/lib/auth/policy'
+import { encryptPassword } from '@/lib/auth/sm2'
+import { fetchAllPages } from '@/lib/ui/fetch-all-pages'
 import { resetDynamicRoutes } from '@/router/guard'
 import router from '@/router'
 import { useUserStore } from '@/stores/user'

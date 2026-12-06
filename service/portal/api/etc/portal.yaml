@@ -80,6 +80,10 @@ Milvus:
   Collection: portal_rag_chunks
   TopK: 5
 
+# AllowInsecurePublicURL：本地可用 http PublicBaseURL
+Storage:
+  AllowInsecurePublicURL: true
+
 # Swagger 默认关闭；本地可设 Enabled: true 或环境变量 PORTAL_SWAGGER_ENABLED=true
 Swagger:
   Enabled: false

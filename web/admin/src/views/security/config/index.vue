@@ -4,7 +4,7 @@ import { reactive, ref } from 'vue'
 
 import { pageSecurityConfig, updateSecurityConfig } from '@/api/system/security-config'
 import { usePageReload } from '@/composables/use-page-reload'
-import { fetchAllPages } from '@/lib/tree'
+import { fetchAllPages } from '@/lib/ui/fetch-all-pages'
 
 defineOptions({ name: 'SecurityConfig' })
 

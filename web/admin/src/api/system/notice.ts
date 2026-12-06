@@ -22,9 +22,9 @@ export function pageNotice(params: any) {
 
 /** 登录用户可读：仅已发布 */
 export function pagePublishedNotice(params: any) {
-  return http.get('/api/v1/notice/published_page', { params }) as Promise<any>
+  return http.get('/api/v1/notice/published/page', { params }) as Promise<any>
 }
 
 export function getPublishedNoticeDetail(id: any) {
-  return http.get('/api/v1/notice/published_detail', { params: { id } }) as Promise<any>
+  return http.get('/api/v1/notice/published/detail', { params: { id } }) as Promise<any>
 }

@@ -37,14 +37,14 @@ export function pageUser(params: any) {
 }
 
 export function bindUserRoles(userId: any, roleIds: any) {
-  return http.post('/api/v1/user/bind_roles', {
+  return http.post('/api/v1/user/role/bind', {
     user_id: userId,
     role_ids: roleIds,
   }) as Promise<any>
 }
 
 export function unbindUserRoles(userId: any, roleIds: any) {
-  return http.post('/api/v1/user/unbind_roles', {
+  return http.post('/api/v1/user/role/unbind', {
     user_id: userId,
     role_ids: roleIds,
   }) as Promise<any>

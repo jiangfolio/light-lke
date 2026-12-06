@@ -2,11 +2,10 @@ package upload
 
 import (
 	"context"
-	"github.com/jiangbyte/light-gozero/service/system/api/internal/logic/file"
-	"net/url"
 	"time"
 
 	"github.com/jiangbyte/light-gozero/common/authctx"
+	"github.com/jiangbyte/light-gozero/common/convert"
 	"github.com/jiangbyte/light-gozero/common/errorx"
 	"github.com/jiangbyte/light-gozero/common/idconvert"
 	"github.com/jiangbyte/light-gozero/common/perm"
@@ -15,7 +14,6 @@ import (
 	"github.com/jiangbyte/light-gozero/service/system/api/internal/svc"
 	"github.com/jiangbyte/light-gozero/service/system/api/internal/types"
 
-	"github.com/jiangbyte/light-gozero/common/convert"
 	"github.com/zeromicro/go-zero/core/logx"
 	"gorm.io/gorm"
 )
@@ -34,9 +32,8 @@ func NewFileUploadPartUrlLogic(ctx context.Context, svcCtx *svc.ServiceContext) 
 	}
 }
 
-// FileUploadPartUrl 校验会话所有者后下发分片 PUT 地址。
+// FileUploadPartUrl 校验会话所有者后下发分片 PUT 地址（local HMAC / s3 预签名同形）。
 func (l *FileUploadPartUrlLogic) FileUploadPartUrl(req *types.FileUploadPartUrlReq) (resp *types.FileUploadPartUrlResp, err error) {
-	// 1. 权限与会话归属
 	if err := l.svcCtx.RbacGuard.Require(l.ctx, authctx.UserId(l.ctx), perm.SystemFileUpload); err != nil {
 		return nil, err
 	}
@@ -72,33 +69,10 @@ func (l *FileUploadPartUrlLogic) FileUploadPartUrl(req *types.FileUploadPartUrlR
 		return nil, errorx.New(410, "上传会话已过期")
 	}
 
-	// 2. local：同域网关相对 URL；s3：预签名
 	store, err := l.svcCtx.FileStore.Get(l.ctx)
 	if err != nil {
 		return nil, errorx.New(500, "存储不可用")
 	}
-	if store.Capabilities().ServerPutPart {
-		if _, prepErr := store.PreparePart(l.ctx, req.ObjectKey, req.UploadId, partNumber, storage.PartOpts{
-			ChunkSHA256: req.ChunkSha256,
-			Size:        size,
-		}); prepErr != nil {
-			return nil, storage.MapError(prepErr)
-		}
-		q := url.Values{}
-		q.Set("key", req.ObjectKey)
-		q.Set("upload_id", req.UploadId)
-		q.Set("part_number", convert.IntToString(partNumber))
-		headers := map[string]string{"Content-Type": "application/octet-stream"}
-		if req.ChunkSha256 != "" {
-			headers["X-Chunk-SHA256"] = req.ChunkSha256
-		}
-		return &types.FileUploadPartUrlResp{
-			UploadUrl: file.ApiV1Prefix + "/file/upload/part?" + q.Encode(),
-			Headers:   headers,
-			ExpiresAt: sess.ExpireAt.UTC().Format(time.RFC3339),
-		}, nil
-	}
-
 	prep, err := store.PreparePart(l.ctx, req.ObjectKey, req.UploadId, partNumber, storage.PartOpts{
 		ChunkSHA256: req.ChunkSha256,
 		Size:        size,

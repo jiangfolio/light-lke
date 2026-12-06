@@ -1,0 +1,27 @@
+syntax = "v1"
+
+type NoticePublishedPageReq {
+	Page     string `form:"page"`
+	PageSize string `form:"page_size"`
+	Side     string `form:"side,optional"`
+	Title    string `form:"title,optional"`
+	Type     string `form:"type,optional"`
+}
+
+type NoticePublishedDetailReq {
+	Id string `form:"id"`
+}
+
+@server (
+	prefix:     /api/v1
+	group:      notice/published
+	middleware: Auth,OperLog
+	authType:   Bearer
+)
+service system {
+	@handler NoticePublishedPage
+	get /notice/published/page (NoticePublishedPageReq) returns (NoticePageResp)
+
+	@handler NoticePublishedDetail
+	get /notice/published/detail (NoticePublishedDetailReq) returns (NoticeInfo)
+}

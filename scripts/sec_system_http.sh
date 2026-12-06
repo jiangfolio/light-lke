@@ -53,7 +53,7 @@ IDS="$(python3 -c "print(','.join(['\"x%d\"'%i for i in range(101)]))")"
 expect_code too_many_ids 400 "$(curl -sS -X POST "${AUTH[@]}" "$BASE/org/delete" -d "{\"ids\":[$IDS]}")"
 
 echo "== dict by_code requires auth =="
-expect_code dict_by_code_unauth 401 "$(curl -sS "$BASE/dict/by_code?dict_code=any_code")"
+expect_code dict_by_code_unauth 401 "$(curl -sS "$BASE/dict/by/code?dict_code=any_code")"
 
 echo "== rate limit login (best-effort) =="
 # 使用错误验证码快速打满配额，避免真实锁定账号
@@ -71,7 +71,7 @@ fi
 echo "OK   rate_limit_login (429)"
 
 echo "== audit export guards =="
-expect_code export_unauth 401 "$(curl -sS "$BASE/audit/login_export?created_from=2026-01-01%2000:00:00&created_to=2026-01-02%2000:00:00")"
+expect_code export_unauth 401 "$(curl -sS "$BASE/audit/login/export?created_from=2026-01-01%2000:00:00&created_to=2026-01-02%2000:00:00")"
 # 重新登录拿 token（前面限流可能影响；用新验证码）
 CAP2="$(curl -sS "$BASE/auth/captcha")"
 CID2="$(printf '%s' "$CAP2" | python3 -c "import sys,json; print(json.load(sys.stdin)['data']['captcha_id'])")"
@@ -84,7 +84,7 @@ if [[ -z "$TOKEN2" ]]; then
   echo "SKIP export_missing_range (login after rate-limit failed: $LOGIN2)"
 else
   AUTH2=(-H "Authorization: $TOKEN2")
-  expect_code export_missing_range 400 "$(curl -sS "${AUTH2[@]}" "$BASE/audit/login_export")"
+  expect_code export_missing_range 400 "$(curl -sS "${AUTH2[@]}" "$BASE/audit/login/export")"
 fi
 
 echo "== bad token after lock-style revoke (delete session key) =="

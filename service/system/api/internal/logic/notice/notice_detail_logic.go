@@ -38,6 +38,6 @@ func (l *NoticeDetailLogic) NoticeDetail(req *types.NoticeDetailReq) (resp *type
 	if err != nil {
 		return nil, errorx.New(404, "通知公告不存在")
 	}
-	info := toNoticeInfo(row)
+	info := ToNoticeInfo(row)
 	return &info, nil
 }

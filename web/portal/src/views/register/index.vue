@@ -16,7 +16,7 @@ import {
   validateCaptchaCode,
   validateNewPassword,
   validateUsername,
-} from '@/lib/auth-policy'
+} from '@/lib/auth/policy'
 import { useUserStore } from '@/stores/user'
 
 const router = useRouter()

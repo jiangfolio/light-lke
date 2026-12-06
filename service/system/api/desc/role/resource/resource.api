@@ -13,8 +13,8 @@ type RoleBindResourcesReq {
 )
 service system {
 	@handler RoleBindResources
-	post /role/bind_resources (RoleBindResourcesReq)
+	post /role/resource/bind (RoleBindResourcesReq)
 
 	@handler RoleUnbindResources
-	post /role/unbind_resources (RoleBindResourcesReq)
+	post /role/resource/unbind (RoleBindResourcesReq)
 }

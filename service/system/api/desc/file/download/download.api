@@ -22,7 +22,7 @@ type FileKeyReq {
 )
 service system {
 	@handler FileDownloadUrl
-	get /file/download_url (FileDownloadUrlReq) returns (FileDownloadUrlResp)
+	get /file/download/url (FileDownloadUrlReq) returns (FileDownloadUrlResp)
 }
 
 @server (

@@ -9,7 +9,7 @@ func TestSplitModuleAction(t *testing.T) {
 		wantAction string
 	}{
 		{"/api/v1/user/page", "user", "page"},
-		{"/api/v1/auth/change_password", "auth", "change_password"},
+		{"/api/v1/auth/password/change", "auth", "password/change"},
 		{"/api/v1/auth/email/bind/confirm", "auth", "email/bind/confirm"},
 		{"user/page", "user", "page"},
 		{"/notice", "notice", "notice"},

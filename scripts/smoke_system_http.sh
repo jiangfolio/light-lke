@@ -84,7 +84,7 @@ if [[ -z "$CCODE" ]]; then
   echo "FAIL captcha code missing in redis for $CID" >&2
   exit 1
 fi
-assert_ok public_key "$(curl -sS "$BASE/auth/public_key")"
+assert_ok public_key "$(curl -sS "$BASE/auth/public/key")"
 assert_ok config_public "$(curl -sS "$BASE/config/public")"
 
 echo "== login + reauth =="
@@ -119,7 +119,7 @@ assert_ok dict_item_page "$(curl -sS "${AUTH[@]}" "$BASE/dict/item/page?page=1&p
 assert_ok dict_item_detail "$(curl -sS "${AUTH[@]}" "$BASE/dict/item/detail?id=$IID")"
 assert_ok dict_item_update "$(curl -sS -X POST "${AUTH[@]}" "$BASE/dict/item/update" -d "{\"id\":\"$IID\",\"label\":\"项A改\"}")"
 assert_ok dict_type_update "$(curl -sS -X POST "${AUTH[@]}" "$BASE/dict/type/update" -d "{\"id\":\"$DID\",\"label\":\"冒烟字典改\"}")"
-assert_ok dict_by_code "$(curl -sS "${AUTH[@]}" "$BASE/dict/by_code?dict_code=$NEW_CODE")"
+assert_ok dict_by_code "$(curl -sS "${AUTH[@]}" "$BASE/dict/by/code?dict_code=$NEW_CODE")"
 assert_ok dict_item_delete "$(curl -sS -X POST "${AUTH[@]}" "$BASE/dict/item/delete" -d "{\"ids\":[\"$IID\"]}")"
 assert_ok dict_type_delete "$(curl -sS -X POST "${AUTH[@]}" "$BASE/dict/type/delete" -d "{\"ids\":[\"$DID\"]}")"
 
@@ -144,10 +144,10 @@ assert_ok user_update "$(curl -sS -X POST "${AUTH[@]}" "$BASE/user/update" -d "{
 ROLE_ID="$(curl -sS "${AUTH[@]}" "$BASE/role/page?page=1&page_size=20" | python3 -c "import sys,json; items=json.load(sys.stdin)['data']['items'];
 print(next((i['id'] for i in items if i.get('code')=='sys_admin'), items[1]['id'] if len(items)>1 else items[0]['id']))")"
 refresh_reauth user_bind
-assert_ok user_bind "$(curl -sS -X POST "${AUTH_R[@]}" "$BASE/user/bind_roles" -d "{\"user_id\":\"$USER_ID\",\"role_ids\":[\"$ROLE_ID\"]}")"
+assert_ok user_bind "$(curl -sS -X POST "${AUTH_R[@]}" "$BASE/user/role/bind" -d "{\"user_id\":\"$USER_ID\",\"role_ids\":[\"$ROLE_ID\"]}")"
 # bind 已消费一次性票据；unbind 同属敏感操作，需重新二次确认
 refresh_reauth user_unbind
-assert_ok user_unbind "$(curl -sS -X POST "${AUTH_R[@]}" "$BASE/user/unbind_roles" -d "{\"user_id\":\"$USER_ID\",\"role_ids\":[\"$ROLE_ID\"]}")"
+assert_ok user_unbind "$(curl -sS -X POST "${AUTH_R[@]}" "$BASE/user/role/unbind" -d "{\"user_id\":\"$USER_ID\",\"role_ids\":[\"$ROLE_ID\"]}")"
 assert_ok user_resources "$(curl -sS "${AUTH[@]}" "$BASE/user/resources?user_id=$ME")"
 refresh_reauth user_unlock
 assert_ok user_unlock "$(curl -sS -X POST "${AUTH_R[@]}" "$BASE/user/unlock" -d "{\"id\":\"$USER_ID\"}")"
@@ -171,9 +171,9 @@ assert_ok role_detail "$(curl -sS "${AUTH[@]}" "$BASE/role/detail?id=$RID")"
 assert_ok role_update "$(curl -sS -X POST "${AUTH[@]}" "$BASE/role/update" -d "{\"id\":\"$RID\",\"name\":\"冒烟角色改\",\"data_scope\":\"1\"}")"
 RES_ID="$(curl -sS "${AUTH[@]}" "$BASE/resource/page?page=1&page_size=5" | python3 -c "import sys,json; print(json.load(sys.stdin)['data']['items'][0]['id'])")"
 refresh_reauth role_bind
-assert_ok role_bind "$(curl -sS -X POST "${AUTH_R[@]}" "$BASE/role/bind_resources" -d "{\"role_id\":\"$RID\",\"resource_ids\":[\"$RES_ID\"]}")"
+assert_ok role_bind "$(curl -sS -X POST "${AUTH_R[@]}" "$BASE/role/resource/bind" -d "{\"role_id\":\"$RID\",\"resource_ids\":[\"$RES_ID\"]}")"
 refresh_reauth role_unbind
-assert_ok role_unbind "$(curl -sS -X POST "${AUTH_R[@]}" "$BASE/role/unbind_resources" -d "{\"role_id\":\"$RID\",\"resource_ids\":[\"$RES_ID\"]}")"
+assert_ok role_unbind "$(curl -sS -X POST "${AUTH_R[@]}" "$BASE/role/resource/unbind" -d "{\"role_id\":\"$RID\",\"resource_ids\":[\"$RES_ID\"]}")"
 
 echo "== resource =="
 assert_ok resource_page "$(curl -sS "${AUTH[@]}" "$BASE/resource/page?page=1&page_size=20")"
@@ -189,14 +189,14 @@ assert_ok resource_update "$(curl -sS -X POST "${AUTH[@]}" "$BASE/resource/updat
 
 echo "== notice =="
 assert_ok notice_page "$(curl -sS "${AUTH[@]}" "$BASE/notice/page?page=1&page_size=20&side=admin")"
-assert_ok notice_published_page "$(curl -sS "${AUTH[@]}" "$BASE/notice/published_page?page=1&page_size=20&side=admin")"
+assert_ok notice_published_page "$(curl -sS "${AUTH[@]}" "$BASE/notice/published/page?page=1&page_size=20&side=admin")"
 # 创建强制草稿，需带 side；发布后再验 published_detail
 NCREATE="$(curl -sS -X POST "${AUTH[@]}" "$BASE/notice/create" -d "{\"title\":\"冒烟公告\",\"content\":\"内容\",\"type\":\"1\",\"side\":\"admin\",\"sort\":\"0\"}")"
 assert_ok notice_create "$NCREATE"
 NID="$(printf '%s' "$NCREATE" | json_get "['data']['id']")"
 assert_ok notice_detail "$(curl -sS "${AUTH[@]}" "$BASE/notice/detail?id=$NID")"
 assert_ok notice_publish "$(curl -sS -X POST "${AUTH[@]}" "$BASE/notice/update" -d "{\"id\":\"$NID\",\"status\":\"1\"}")"
-assert_ok notice_published_detail "$(curl -sS "${AUTH[@]}" "$BASE/notice/published_detail?id=$NID")"
+assert_ok notice_published_detail "$(curl -sS "${AUTH[@]}" "$BASE/notice/published/detail?id=$NID")"
 assert_ok notice_update "$(curl -sS -X POST "${AUTH[@]}" "$BASE/notice/update" -d "{\"id\":\"$NID\",\"title\":\"冒烟公告改\"}")"
 assert_ok notice_offline "$(curl -sS -X POST "${AUTH[@]}" "$BASE/notice/update" -d "{\"id\":\"$NID\",\"status\":\"0\"}")"
 assert_ok notice_publish_again "$(curl -sS -X POST "${AUTH[@]}" "$BASE/notice/update" -d "{\"id\":\"$NID\",\"status\":\"1\"}")"
@@ -241,22 +241,22 @@ print(next(i['config_value'] for i in items if i.get('config_key')=='auth.token_
 [[ -n "$TTL_VAL" ]] || { echo "FAIL missing auth.token_ttl_seconds in security page" >&2; exit 1; }
 refresh_reauth security_update
 assert_ok config_security_update "$(curl -sS -X POST "${AUTH_R[@]}" "$BASE/config/security/update" -d "{\"items\":[{\"config_key\":\"auth.token_ttl_seconds\",\"config_value\":\"$TTL_VAL\"}]}")"
-assert_ok audit_login "$(curl -sS "${AUTH[@]}" "$BASE/audit/login_page?page=1&page_size=10")"
-assert_ok audit_oper "$(curl -sS "${AUTH[@]}" "$BASE/audit/oper_page?page=1&page_size=10")"
-assert_ok audit_my_login "$(curl -sS "${AUTH[@]}" "$BASE/audit/my_login_page?page=1&page_size=10")"
-assert_ok audit_my_oper "$(curl -sS "${AUTH[@]}" "$BASE/audit/my_oper_page?page=1&page_size=10")"
-assert_ok audit_integrity "$(curl -sS "${AUTH[@]}" "$BASE/audit/integrity_check?limit=20")"
+assert_ok audit_login "$(curl -sS "${AUTH[@]}" "$BASE/audit/login/page?page=1&page_size=10")"
+assert_ok audit_oper "$(curl -sS "${AUTH[@]}" "$BASE/audit/oper/page?page=1&page_size=10")"
+assert_ok audit_my_login "$(curl -sS "${AUTH[@]}" "$BASE/audit/my/login/page?page=1&page_size=10")"
+assert_ok audit_my_oper "$(curl -sS "${AUTH[@]}" "$BASE/audit/my/oper/page?page=1&page_size=10")"
+assert_ok audit_integrity "$(curl -sS "${AUTH[@]}" "$BASE/audit/integrity/check?limit=20")"
 # 导出：超 31 天应业务 400；≤30 天返回 CSV（HTTP 200，非 JSON 包络）
 refresh_reauth audit_export_span
 SPAN_BODY="$(curl -sS "${AUTH_R[@]}" \
-  "$BASE/audit/login_export?created_from=2020-01-01%2000:00:00&created_to=2099-01-01%2000:00:00")"
+  "$BASE/audit/login/export?created_from=2020-01-01%2000:00:00&created_to=2099-01-01%2000:00:00")"
 assert_biz_code audit_login_export_span 400 "$SPAN_BODY"
 refresh_reauth audit_export
 FROM_TS="$(python3 -c 'from datetime import datetime,timedelta; print((datetime.now()-timedelta(days=30)).strftime("%Y-%m-%d %H:%M:%S"))')"
 TO_TS="$(python3 -c 'from datetime import datetime; print(datetime.now().strftime("%Y-%m-%d %H:%M:%S"))')"
 EXP_CODE="$(curl -sS -o /tmp/audit_login_export.csv -w '%{http_code}' "${AUTH_R[@]}" \
   --get --data-urlencode "created_from=$FROM_TS" --data-urlencode "created_to=$TO_TS" \
-  "$BASE/audit/login_export")"
+  "$BASE/audit/login/export")"
 assert_http_ok audit_login_export "$EXP_CODE" "$(head -c 80 /tmp/audit_login_export.csv)"
 python3 -c '
 raw=open("/tmp/audit_login_export.csv","rb").read()
@@ -279,7 +279,7 @@ assert_ok org_delete "$(curl -sS -X POST "${AUTH[@]}" "$BASE/org/delete" -d "{\"
 echo "== change_password + logout =="
 OLD_ENC="$(enc "$PASS")"
 NEW_ENC="$(enc 'Admin@123456x')"
-assert_ok change_password "$(curl -sS -X POST "${AUTH[@]}" "$BASE/auth/change_password" -d "{\"old_password\":\"$OLD_ENC\",\"new_password\":\"$NEW_ENC\"}")"
+assert_ok change_password "$(curl -sS -X POST "${AUTH[@]}" "$BASE/auth/password/change" -d "{\"old_password\":\"$OLD_ENC\",\"new_password\":\"$NEW_ENC\"}")"
 mysql_cli -e \
   "USE light_gozero; UPDATE sys_user SET must_change_password=0, password_hash='\$2a\$10\$h82iSyCZiOwJV9EbIq5awOd3zdB6WGMR8MHfgtzQoBTIpxymvz6zK' WHERE username='${USER}'; DELETE FROM sys_password_history WHERE user_id IN (SELECT id FROM (SELECT id FROM sys_user WHERE username='${USER}') t);" \
   >/dev/null 2>&1 || true

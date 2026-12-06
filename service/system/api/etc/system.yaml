@@ -51,7 +51,9 @@ Redis:
   Pass: infra123!
 
 # 限流与存储（含 Local.Root / S3 密钥）均在 sys_config
-# Storage.AllowInsecurePublicURL 仅本地调试可选，默认 false
+# AllowInsecurePublicURL：本地 e2e 可用 http PublicBaseURL
+Storage:
+  AllowInsecurePublicURL: true
 
 # 知识库 RAG：密钥用环境变量覆盖
 Embedding:

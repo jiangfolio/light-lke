@@ -4,8 +4,6 @@ import (
 	"context"
 	"time"
 
-	"strings"
-
 	"github.com/jiangbyte/light-gozero/common/authctx"
 	"github.com/jiangbyte/light-gozero/common/convert"
 	"github.com/jiangbyte/light-gozero/common/errorx"
@@ -95,10 +93,10 @@ func (l *FileUploadCompleteLogic) FileUploadComplete(req *types.FileUploadComple
 		return nil, storage.MapError(err)
 	}
 
-	// 4. 短事务：落库元数据 + CAS 会话状态；仅 avatar 可公开
-	accessMode := storage.AccessPrivate
-	if strings.EqualFold(sess.BizType, "avatar") {
-		accessMode = storage.AccessPublic
+	// 4. 短事务：落库元数据 + CAS 会话状态；行级 access_mode 对齐当前 Store AccessMode
+	accessMode := store.AccessMode()
+	if accessMode != storage.AccessPublic {
+		accessMode = storage.AccessPrivate
 	}
 	row := &sysfile.SysFile{
 		ObjectKey: sess.ObjectKey, OriginalName: sess.OriginalName, ContentType: sess.ContentType,

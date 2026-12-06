@@ -26,13 +26,13 @@ import {
   USERNAME_MAX_LEN,
   validateNewPassword,
   validateUsername,
-} from '@/lib/auth-policy'
+} from '@/lib/auth/policy'
 import { statusLabel, statusOptions, statusTagColor } from '@/lib/constants/status'
-import { encryptPassword } from '@/lib/crypto/sm2'
-import { toTreeSelectData } from '@/lib/format'
+import { encryptPassword } from '@/lib/auth/sm2'
+import { toTreeSelectData } from '@/lib/ui/tree-select'
 import { refreshMenus } from '@/lib/refresh-menus'
-import { withEllipsisColumns } from '@/lib/table'
-import { fetchAllPages } from '@/lib/tree'
+import { withEllipsisColumns } from '@/lib/ui/table'
+import { fetchAllPages } from '@/lib/ui/fetch-all-pages'
 import { useUserStore } from '@/stores/user'
 
 defineOptions({ name: 'SystemUser' })

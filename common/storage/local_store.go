@@ -8,6 +8,8 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"sort"
@@ -102,9 +104,9 @@ func (s *localStore) MaxParts() int         { return s.maxParts }
 
 func (s *localStore) Capabilities() Caps {
 	return Caps{
-		DirectUpload:  false,
+		DirectUpload:  true,
 		ServerPutPart: true,
-		PresignGet:    false,
+		PresignGet:    s.cfg.AccessMode == AccessPrivate,
 		PublicURL:     s.cfg.AccessMode == AccessPublic,
 	}
 }
@@ -184,14 +186,38 @@ func (s *localStore) Initiate(ctx context.Context, key string, opts InitiateOpts
 }
 
 func (s *localStore) PreparePart(ctx context.Context, key, uploadID string, partNumber int, opts PartOpts) (PartPrep, error) {
-	// local 由调用方直接 PutPart，无需预签名
-	if _, _, err := s.loadUpload(key, uploadID); err != nil {
+	key, err := NormalizeKey(key)
+	if err != nil {
+		return PartPrep{}, err
+	}
+	_, meta, err := s.loadUpload(key, uploadID)
+	if err != nil {
 		return PartPrep{}, err
 	}
 	if err := ValidatePartNumber(partNumber, s.maxParts); err != nil {
 		return PartPrep{}, err
 	}
-	return PartPrep{}, nil
+	expireAt := s.partURLExpireAt(meta.ExpireAt)
+	q := url.Values{}
+	q.Set("key", key)
+	q.Set("upload_id", uploadID)
+	q.Set("part_number", strconv.Itoa(partNumber))
+	if opts.Size > 0 {
+		q.Set("size", strconv.FormatInt(opts.Size, 10))
+	}
+	if opts.ChunkSHA256 != "" {
+		q.Set("chunk_sha256", opts.ChunkSHA256)
+	}
+	path := JoinAPIPrefix(s.cfg.Local.APIPrefix, "/file/upload/part")
+	u, err := SignLocalURL(s.cfg.Local.SignSecret, http.MethodPut, path, q, expireAt)
+	if err != nil {
+		return PartPrep{}, err
+	}
+	headers := map[string]string{"Content-Type": "application/octet-stream"}
+	if opts.ChunkSHA256 != "" {
+		headers["X-Chunk-SHA256"] = opts.ChunkSHA256
+	}
+	return PartPrep{UploadURL: u, Headers: headers, ExpiresAt: expireAt}, nil
 }
 
 // PutPart 流式写入分片并边写边校验 SHA-256。
@@ -504,7 +530,42 @@ func (s *localStore) Open(ctx context.Context, key string) (io.ReadCloser, Objec
 }
 
 func (s *localStore) PresignGet(ctx context.Context, key string, expire time.Duration) (string, error) {
-	return "", ErrNotSupported
+	if s.cfg.AccessMode != AccessPrivate {
+		return "", ErrNotSupported
+	}
+	key, err := NormalizeKey(key)
+	if err != nil {
+		return "", err
+	}
+	if expire <= 0 {
+		expire = s.presignTTL()
+	}
+	expireAt := time.Now().UTC().Add(expire)
+	q := url.Values{}
+	q.Set("key", key)
+	path := JoinAPIPrefix(s.cfg.Local.APIPrefix, "/file/download")
+	return SignLocalURL(s.cfg.Local.SignSecret, http.MethodGet, path, q, expireAt)
+}
+
+func (s *localStore) presignTTL() time.Duration {
+	sec := s.cfg.S3.PresignExpireSeconds
+	if sec <= 0 {
+		sec = DefaultPresignExpireSec
+	}
+	return time.Duration(sec) * time.Second
+}
+
+func (s *localStore) partURLExpireAt(uploadExpire time.Time) time.Time {
+	at := time.Now().UTC().Add(s.presignTTL())
+	if !uploadExpire.IsZero() && uploadExpire.Before(at) {
+		return uploadExpire.UTC()
+	}
+	return at
+}
+
+// VerifySignedRequest 供 HTTP 层校验本地签名 URL（PUT part / GET download）。
+func (s *localStore) VerifySignedRequest(method, path string, query url.Values, now time.Time) error {
+	return VerifyLocalURL(s.cfg.Local.SignSecret, method, path, query, now)
 }
 
 func (s *localStore) PublicURL(key string) (string, error) {

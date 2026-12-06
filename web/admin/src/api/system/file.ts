@@ -13,7 +13,7 @@ export function deleteFile(ids: string[], source: string) {
 }
 
 export function getFileDownloadUrl(id: string, source: string) {
-  return http.get('/api/v1/file/download_url', { params: { id, source } }) as Promise<any>
+  return http.get('/api/v1/file/download/url', { params: { id, source } }) as Promise<any>
 }
 
 /** 初始化分片上传会话（落库 sys_file 会话，object_key 由服务端生成）。 */
@@ -34,7 +34,7 @@ export function getFileUploadPartUrl(data: {
   size?: string
   chunk_sha256?: string
 }) {
-  return http.post('/api/v1/file/upload/part_url', data) as Promise<any>
+  return http.post('/api/v1/file/upload/part/url', data) as Promise<any>
 }
 
 /** 合并分片并落库文件元数据。 */

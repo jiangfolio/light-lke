@@ -34,21 +34,21 @@ func (l *NoticePageLogic) NoticePage(req *types.NoticePageReq) (resp *types.Noti
 		return nil, err
 	}
 	// 2. 端侧与可选过滤；side 缺省管理端
-	side, err := parseNoticeSide(req.Side, noticemodel.SideAdmin)
+	side, err := ParseNoticeSide(req.Side, noticemodel.SideAdmin)
 	if err != nil {
 		return nil, err
 	}
 	var typ, status int64
 	hasType, hasStatus := false, false
 	if req.Type != "" {
-		typ, err = parseNoticeType(req.Type, 0)
+		typ, err = ParseNoticeType(req.Type, 0)
 		if err != nil {
 			return nil, err
 		}
 		hasType = true
 	}
 	if req.Status != "" {
-		status, err = parseNoticeStatus(req.Status, 0)
+		status, err = ParseNoticeStatus(req.Status, 0)
 		if err != nil {
 			return nil, err
 		}
@@ -62,7 +62,7 @@ func (l *NoticePageLogic) NoticePage(req *types.NoticePageReq) (resp *types.Noti
 	}
 	items := make([]types.NoticeInfo, 0, len(list))
 	for i := range list {
-		items = append(items, toNoticeInfo(&list[i]))
+		items = append(items, ToNoticeInfo(&list[i]))
 	}
 	return &types.NoticePageResp{
 		Items:    items,

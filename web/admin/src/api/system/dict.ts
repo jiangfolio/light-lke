@@ -41,7 +41,7 @@ export function pageDictItem(params: any) {
 }
 
 export function getDictByCode(dictCode: any) {
-  return http.get('/api/v1/dict/by_code', {
+  return http.get('/api/v1/dict/by/code', {
     params: { dict_code: dictCode },
   }) as Promise<any>
 }

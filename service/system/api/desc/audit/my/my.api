@@ -24,8 +24,8 @@ type AuditOperMyPageReq {
 service system {
 	// 个人中心-我的日志：登录即可，用户名从会话取，不走角色授权
 	@handler AuditMyLoginPage
-	get /audit/my_login_page (AuditLoginMyPageReq) returns (AuditLoginPageResp)
+	get /audit/my/login/page (AuditLoginMyPageReq) returns (AuditLoginPageResp)
 
 	@handler AuditMyOperPage
-	get /audit/my_oper_page (AuditOperMyPageReq) returns (AuditOperPageResp)
+	get /audit/my/oper/page (AuditOperMyPageReq) returns (AuditOperPageResp)
 }

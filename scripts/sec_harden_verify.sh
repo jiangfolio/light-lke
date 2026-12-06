@@ -101,7 +101,7 @@ expect_code file_public_private_mode 403 "$(curl -sS "$BASE/file/public?key=sys/
 
 echo "== 6) unauth sensitive endpoints =="
 expect_code unauth_user_page 401 "$(curl -sS "$BASE/user/page?page=1&page_size=1")"
-expect_code unauth_role_bind 401 "$(curl -sS -X POST -H 'Content-Type: application/json' "$BASE/role/bind_resources" -d '{}')"
+expect_code unauth_role_bind 401 "$(curl -sS -X POST -H 'Content-Type: application/json' "$BASE/role/resource/bind" -d '{}')"
 expect_code unauth_download 401 "$(curl -sS "$BASE/file/download?key=x")"
 
 echo "== 7) OTP login without captcha rejected =="

@@ -1,0 +1,84 @@
+syntax = "v1"
+
+type LoginReq {
+	LoginType   string `json:"login_type,optional"`
+	Username    string `json:"username,optional"`
+	Password    string `json:"password,optional"`
+	Email       string `json:"email,optional"`
+	OtpCode     string `json:"otp_code,optional"`
+	Channel     string `json:"channel,optional"`
+	CaptchaId   string `json:"captcha_id,optional"`
+	CaptchaCode string `json:"captcha_code,optional"`
+}
+
+type LoginUser {
+	Id       string `json:"id"`
+	Username string `json:"username"`
+	Nickname string `json:"nickname"`
+	Avatar   string `json:"avatar"`
+	Email    string `json:"email"`
+}
+
+type LoginResp {
+	Token              string    `json:"token"`
+	MustChangePassword string    `json:"must_change_password"`
+	User               LoginUser `json:"user"`
+}
+
+type CaptchaResp {
+	CaptchaId    string `json:"captcha_id"`
+	CaptchaImage string `json:"captcha_image"`
+}
+
+type PublicKeyResp {
+	PublicKey string `json:"public_key"`
+}
+
+type RegisterReq {
+	Username    string `json:"username"`
+	Password    string `json:"password"`
+	Nickname    string `json:"nickname,optional"`
+	Email       string `json:"email,optional"`
+	CaptchaId   string `json:"captcha_id"`
+	CaptchaCode string `json:"captcha_code"`
+}
+
+type ReauthReq {
+	Password string `json:"password"`
+}
+
+type ReauthResp {
+	ReauthTicket string `json:"reauth_ticket"`
+}
+
+@server (
+	prefix: /api/v1
+	group:  auth/session
+)
+service portal {
+	@handler Captcha
+	get /auth/captcha returns (CaptchaResp)
+
+	@handler PublicKey
+	get /auth/public/key returns (PublicKeyResp)
+
+	@handler Login
+	post /auth/login (LoginReq) returns (LoginResp)
+
+	@handler Register
+	post /auth/register (RegisterReq)
+}
+
+@server (
+	prefix:     /api/v1
+	group:      auth/session
+	middleware: Auth,OperLog
+	authType:   Bearer
+)
+service portal {
+	@handler Logout
+	post /auth/logout
+
+	@handler Reauth
+	post /auth/reauth (ReauthReq) returns (ReauthResp)
+}

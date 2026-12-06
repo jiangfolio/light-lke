@@ -19,7 +19,8 @@ import EllipsisText from '@/components/ellipsis-text/index.vue'
 import PageSearch from '@/components/page-search/index.vue'
 import PageTable from '@/components/page-table/index.vue'
 import { usePageReload } from '@/composables/use-page-reload'
-import { withEllipsisColumns } from '@/lib/table'
+import { sha256Hex } from '@/lib/file/upload'
+import { withEllipsisColumns } from '@/lib/ui/table'
 
 defineOptions({ name: 'SystemFile' })
 
@@ -75,12 +76,6 @@ function formatSize(bytes: string | number) {
   if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`
   if (n < 1024 * 1024 * 1024) return `${(n / 1024 / 1024).toFixed(1)} MB`
   return `${(n / 1024 / 1024 / 1024).toFixed(2)} GB`
-}
-
-/** 计算 ArrayBuffer 的 SHA-256 十六进制摘要。 */
-async function sha256Hex(buf: ArrayBuffer): Promise<string> {
-  const hash = await crypto.subtle.digest('SHA-256', buf)
-  return [...new Uint8Array(hash)].map((b) => b.toString(16).padStart(2, '0')).join('')
 }
 
 async function loadData() {

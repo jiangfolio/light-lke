@@ -6,24 +6,26 @@
 // yaml 仅保留 AllowInsecurePublicURL 本地调试开关。
 // 默认 AccessMode=private。AccessMode=public 时必须配置 https 的 PublicBaseURL
 // （可用 AllowInsecurePublicURL 仅供本地调试）。
+// local 预签名密钥 SignSecret / APIPrefix 由进程注入（如 Auth/JWT secret），不进运营配置。
 //
-// # 上传语义（两端统一）
+// # 上传语义（Store 同形）
 //
-//	Initiate → PreparePart / PutPart → ListParts → Complete / Abort
+//	Initiate → PreparePart →（客户端 PUT UploadURL）→ ListParts → Complete / Abort
 //
-// HTTP 对前端统一为：init → part_url → PUT upload_url → complete(parts 含 etag)。
-// local：part_url 返回同域 /file/upload/part；PutPart 边写边算 SHA-256，响应 ETag=sha256。
-// s3：part_url 返回预签名 URL；PutPart 返回 ErrDirectUploadOnly；complete 需各 part etag。
+// HTTP 对前端统一为：init → part_url → PUT upload_url（无登录态）→ complete(parts 含 etag)。
+// local：PreparePart 返回同域 HMAC 签名 PUT；服务端 PutPart 收流校验 SHA-256，响应 ETag=sha256。
+// s3：PreparePart 返回 AWS 预签名 URL；PutPart 返回 ErrDirectUploadOnly；complete 需各 part etag。
+// 业务层禁止按 ServerPutPart / provider==local 分支 URL；只按 AccessMode 读、按 PreparePart 写。
 //
-// # 读访问
+// # AccessMode 四象限（读 / 写分片）
 //
-//	private + local：鉴权后 Open 流式，禁止把 Local.Root 做 Nginx 静态直挂。
-//	private + s3：PresignGet 短 TTL。
-//	public + local：PublicURL 为稳定 HTTP API 直链（无 TTL/签名），形如
-//	  {PublicBaseURL}{LocalPublicPathPrefix}?key=...
-//	  默认 Prefix=/api/v1/file/public；system/portal 经 Manager 设为网关路径
-//	  （/api/v1/file/public）。由 file 模块无登录 handler 内部 Open。
-//	public + s3：PublicURL 指向 CDN/桶公网域，无签名。
+//	private + local：PresignGet（HMAC GET）/ PreparePart（HMAC PUT）
+//	private + s3：PresignGet（AWS 预签名 GET）/ PreparePart（AWS UploadPart 预签名）
+//	public + local：PublicURL 稳定直链（/file/public?key=）/ PreparePart（HMAC PUT）
+//	public + s3：PublicURL（CDN/桶公网域）/ PreparePart；Initiate 带对象 ACL public-read
+//	  （BucketOwnerEnforced 时需改用桶策略，不能依赖 ACL）
+//
+// public 读永不走预签名；private 读永不返回无签名永久链接。
 //
 // # 完整性
 //
@@ -36,21 +38,21 @@
 //
 //	POST /file/upload/init
 //	GET  /file/upload/parts
-//	POST /file/upload/part_url
-//	PUT  /file/upload/part          // 仅 local raw；MaxBytes=ChunkSize+margin
+//	POST /file/upload/part/url
+//	PUT  /file/upload/part          // 验签后收流；MaxBytes=ChunkSize+margin
 //	POST /file/upload/complete
 //	POST /file/upload/abort
-//	GET  /file/download_url         // 需登录
+//	GET  /file/download/url         // 需登录；返回 PresignGet 或 PublicURL
+//	GET  /file/download             // 验签后流式；无 Auth
 //	GET  /file/public               // 稳定公开直链入口，无 TTL 参数
 //
 // 表草案：file_object（owner, merkle, visibility, ...）、file_upload、file_upload_part。
 // 会话须绑定 created_by；Part/Complete/Abort 校验所有者；按 user/IP 限流。
-// 对象 visibility 与桶策略前缀一致；private 对象永不返回无签名永久链接。
 //
 // # 运维检查清单
 //
 //   - S3 private：Block Public Access；IAM 最小权限。
-//   - S3 public：建议仅 public/* 前缀匿名 Get；写仍鉴权。
+//   - S3 public：建议仅 public/* 前缀匿名 Get；写仍鉴权；ACL 或桶策略二选一。
 //   - local：Root 目录 0700/文件 0600；禁止静态 alias 到 Root。
 //   - 预签名 URL 与 Secret 禁止打 info 日志。
 //   - GCExpired 由调用方定时触发，本包不自启 goroutine。

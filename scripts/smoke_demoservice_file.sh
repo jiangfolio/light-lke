@@ -60,7 +60,7 @@ for f in "$WORKDIR"/part_*; do
   SZ=$(wc -c <"$f" | tr -d ' ')
   HASH=$(sha256_file "$f")
   echo "==> part_url part=$PART_NO size=$SZ"
-  URL_RESP=$(curl -fsS -X POST "$BASE/api/v1/file/upload/part_url" \
+  URL_RESP=$(curl -fsS -X POST "$BASE/api/v1/file/upload/part/url" \
     -H 'Content-Type: application/json' \
     -d "{\"key\":\"$KEY\",\"upload_id\":\"$UPLOAD_ID\",\"part_number\":\"$PART_NO\",\"size\":\"$SZ\",\"chunk_sha256\":\"$HASH\"}")
   echo "$URL_RESP" | jq 'del(.data.upload_url)'
@@ -112,7 +112,15 @@ HEAD=$(curl -fsS "$BASE/api/v1/file/head?key=${KEY_ENC}")
 echo "$HEAD" | jq .
 [[ "$(echo "$HEAD" | jq -r '.data.size')" == "$SIZE" ]] || { echo "size mismatch"; exit 1; }
 
-curl -fsS "$BASE/api/v1/file/download?key=${KEY_ENC}" -o "$WORKDIR/downloaded.bin"
+# private+local 需签名 GET；s3 private 可由服务端凭据 Open（无 sig 亦可）
+DL_URL=$(echo "$HEAD" | jq -r '.data.download_url // empty')
+if [[ -n "$DL_URL" ]]; then
+  DL_ABS=$(abs_url "$DL_URL")
+  echo "==> signed/public download ${DL_ABS%%\?*}"
+  curl -fsS "$DL_ABS" -o "$WORKDIR/downloaded.bin"
+else
+  curl -fsS "$BASE/api/v1/file/download?key=${KEY_ENC}" -o "$WORKDIR/downloaded.bin"
+fi
 ORIG_HASH=$(sha256_file "$WORKDIR/payload.bin")
 DL_HASH=$(sha256_file "$WORKDIR/downloaded.bin")
 echo "==> origin=$ORIG_HASH downloaded=$DL_HASH"

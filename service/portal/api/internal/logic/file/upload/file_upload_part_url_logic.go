@@ -2,11 +2,10 @@ package upload
 
 import (
 	"context"
-	"github.com/jiangbyte/light-gozero/service/portal/api/internal/logic/file"
-	"net/url"
 	"time"
 
 	"github.com/jiangbyte/light-gozero/common/authctx"
+	"github.com/jiangbyte/light-gozero/common/convert"
 	"github.com/jiangbyte/light-gozero/common/errorx"
 	"github.com/jiangbyte/light-gozero/common/idconvert"
 	"github.com/jiangbyte/light-gozero/common/storage"
@@ -14,7 +13,6 @@ import (
 	"github.com/jiangbyte/light-gozero/service/portal/api/internal/svc"
 	"github.com/jiangbyte/light-gozero/service/portal/api/internal/types"
 
-	"github.com/jiangbyte/light-gozero/common/convert"
 	"github.com/zeromicro/go-zero/core/logx"
 	"gorm.io/gorm"
 )
@@ -45,34 +43,13 @@ func (l *FileUploadPartUrlLogic) FileUploadPartUrl(req *types.FileUploadPartUrlR
 			return nil, errorx.New(400, "size 无效")
 		}
 	}
-	sess, err := l.requireOwnUpload(req.UploadId, req.ObjectKey, uid)
-	if err != nil {
+	if _, err := l.requireOwnUpload(req.UploadId, req.ObjectKey, uid); err != nil {
 		return nil, err
 	}
 
 	store, err := l.svcCtx.FileStore.Get(l.ctx)
 	if err != nil {
 		return nil, errorx.New(500, "存储不可用")
-	}
-	if store.Capabilities().ServerPutPart {
-		if _, prepErr := store.PreparePart(l.ctx, req.ObjectKey, req.UploadId, partNumber, storage.PartOpts{
-			ChunkSHA256: req.ChunkSha256, Size: size,
-		}); prepErr != nil {
-			return nil, storage.MapError(prepErr)
-		}
-		q := url.Values{}
-		q.Set("key", req.ObjectKey)
-		q.Set("upload_id", req.UploadId)
-		q.Set("part_number", convert.IntToString(partNumber))
-		headers := map[string]string{"Content-Type": "application/octet-stream"}
-		if req.ChunkSha256 != "" {
-			headers["X-Chunk-SHA256"] = req.ChunkSha256
-		}
-		return &types.FileUploadPartUrlResp{
-			UploadUrl: file.ApiV1Prefix + "/file/upload/part?" + q.Encode(),
-			Headers:   headers,
-			ExpiresAt: sess.ExpireAt.UTC().Format(time.RFC3339),
-		}, nil
 	}
 	prep, err := store.PreparePart(l.ctx, req.ObjectKey, req.UploadId, partNumber, storage.PartOpts{
 		ChunkSHA256: req.ChunkSha256, Size: size,

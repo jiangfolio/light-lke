@@ -24,7 +24,7 @@ export function pageRole(params: any) {
 export async function bindRoleResources(roleId: any, resourceIds: any) {
   const ticket = await ensureReauthTicket()
   return http.post(
-    '/api/v1/role/bind_resources',
+    '/api/v1/role/resource/bind',
     {
       role_id: roleId,
       resource_ids: resourceIds,
@@ -34,7 +34,7 @@ export async function bindRoleResources(roleId: any, resourceIds: any) {
 }
 
 export function unbindRoleResources(roleId: any, resourceIds: any) {
-  return http.post('/api/v1/role/unbind_resources', {
+  return http.post('/api/v1/role/resource/unbind', {
     role_id: roleId,
     resource_ids: resourceIds,
   }) as Promise<any>

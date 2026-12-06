@@ -1,0 +1,29 @@
+syntax = "v1"
+
+type FileHeadReq {
+	Key string `form:"key"`
+}
+
+type FileHeadResp {
+	Key          string `json:"key"`
+	Size         string `json:"size"`
+	MerkleSha256 string `json:"merkle_sha256"`
+	ChunkCount   string `json:"chunk_count"`
+	PublicUrl    string `json:"public_url,optional"`
+	DownloadUrl  string `json:"download_url,optional"`
+}
+
+@server (
+	prefix: /api/v1
+	group:  file/download
+)
+service demoservice {
+	@handler FileHead
+	get /file/head (FileHeadReq) returns (FileHeadResp)
+
+	@handler FilePublic
+	get /file/public (FileHeadReq)
+
+	@handler FileDownload
+	get /file/download (FileHeadReq)
+}

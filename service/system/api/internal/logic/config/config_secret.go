@@ -18,8 +18,8 @@ func IsSecretConfigKey(key string) bool {
 	return ok
 }
 
-// needsStorageSecurityReauth 变更存储安全相关键时须二次确认。
-func needsStorageSecurityReauth(keys []string) bool {
+// NeedsStorageSecurityReauth 变更存储安全相关键时须二次确认。
+func NeedsStorageSecurityReauth(keys []string) bool {
 	for _, key := range keys {
 		switch key {
 		case appcfg.KeyStorageAccessMode, appcfg.KeyStorageAllowedExtensions, appcfg.KeyStoragePublicBaseURL:

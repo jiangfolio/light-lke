@@ -26,7 +26,7 @@ type BindEmailConfirmReq {
 )
 service system {
 	@handler SendEmailCode
-	post /auth/email/send_code (SendEmailCodeReq)
+	post /auth/email/send/code (SendEmailCodeReq)
 }
 
 @server (
@@ -37,7 +37,7 @@ service system {
 )
 service system {
 	@handler BindEmailSend
-	post /auth/email/bind/send_code (BindEmailSendReq)
+	post /auth/email/bind/send/code (BindEmailSendReq)
 
 	@handler BindEmailConfirm
 	post /auth/email/bind/confirm (BindEmailConfirmReq)

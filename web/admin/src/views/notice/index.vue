@@ -10,7 +10,7 @@ import EllipsisText from '@/components/ellipsis-text/index.vue'
 import PageSearch from '@/components/page-search/index.vue'
 import PageTable from '@/components/page-table/index.vue'
 import { usePageReload } from '@/composables/use-page-reload'
-import { withEllipsisColumns } from '@/lib/table'
+import { withEllipsisColumns } from '@/lib/ui/table'
 import { useNoticeReadStore } from '@/stores/notice-read'
 
 defineOptions({ name: 'SystemNotice' })

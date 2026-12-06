@@ -68,7 +68,7 @@ clear_rbac_cache
 
 echo "======== bootstrap: public + superadmin login ========"
 assert_ok captcha "$(curl -sS "$BASE/auth/captcha")"
-assert_ok public_key "$(curl -sS "$BASE/auth/public_key")"
+assert_ok public_key "$(curl -sS "$BASE/auth/public/key")"
 assert_ok config_public "$(curl -sS "$BASE/config/public")"
 
 BOOT="$(login_sys "$USER" "$PASS")"
@@ -87,7 +87,7 @@ assert_ok lim_role_create "$RCREATE"
 LIM_ROLE_ID="$(printf '%s' "$RCREATE" | json_get "['data']['id']")"
 register_cleanup "role:$LIM_ROLE_ID"
 refresh_reauth lim_bind
-assert_ok lim_role_bind "$(curl -sS -X POST "${AUTH_R[@]}" "$BASE/role/bind_resources" \
+assert_ok lim_role_bind "$(curl -sS -X POST "${AUTH_R[@]}" "$BASE/role/resource/bind" \
   -d "{\"role_id\":\"$LIM_ROLE_ID\",\"resource_ids\":[\"$ORG_PAGE_RID\"]}")"
 UPWD="$(enc "$LIM_PASS")"
 UCREATE="$(curl -sS -X POST "${AUTH[@]}" "$BASE/user/create" \
@@ -98,7 +98,7 @@ register_cleanup "user:$LIM_UID"
 # 新建用户默认 must_change_password=1，业务接口会被拦截
 mysql_cli -e "USE light_gozero; UPDATE sys_user SET must_change_password=0, fail_count=0, locked_until=NULL WHERE id=$LIM_UID"
 refresh_reauth lim_user_bind
-assert_ok lim_user_bind "$(curl -sS -X POST "${AUTH_R[@]}" "$BASE/user/bind_roles" \
+assert_ok lim_user_bind "$(curl -sS -X POST "${AUTH_R[@]}" "$BASE/user/role/bind" \
   -d "{\"user_id\":\"$LIM_UID\",\"role_ids\":[\"$LIM_ROLE_ID\"]}")"
 clear_rbac_cache
 LIM_LOGIN="$(login_sys "$LIM_USER" "$LIM_PASS")"
@@ -144,26 +144,26 @@ CP_LOGIN="$(login_sys "$CP_NAME" "$CP_PASS")"
 assert_ok cp_login "$CP_LOGIN"
 CP_TOK="$(printf '%s' "$CP_LOGIN" | json_get "['data']['token']")"
 expect_code change_password_bad_old 400 "$(curl -sS -X POST -H "Authorization: $CP_TOK" -H 'Content-Type: application/json' \
-  "$BASE/auth/change_password" -d "{\"old_password\":\"$(enc 'Wrong@999')\",\"new_password\":\"$(enc "$CP_NEW")\"}")"
+  "$BASE/auth/password/change" -d "{\"old_password\":\"$(enc 'Wrong@999')\",\"new_password\":\"$(enc "$CP_NEW")\"}")"
 assert_ok change_password "$(curl -sS -X POST -H "Authorization: $CP_TOK" -H 'Content-Type: application/json' \
-  "$BASE/auth/change_password" -d "{\"old_password\":\"$(enc "$CP_PASS")\",\"new_password\":\"$(enc "$CP_NEW")\"}")"
+  "$BASE/auth/password/change" -d "{\"old_password\":\"$(enc "$CP_PASS")\",\"new_password\":\"$(enc "$CP_NEW")\"}")"
 # 旧 token 应失效；新密码可登
 expect_code change_password_old_token 401 "$(curl -sS -H "Authorization: $CP_TOK" "$BASE/profile/me")"
 clear_admin_rl
 assert_ok change_password_relogin "$(login_sys "$CP_NAME" "$CP_NEW")"
 # 公开邮箱/忘记密码：缺参/错验证码 400；不存在邮箱带验证码仍统一成功（防枚举）
 expect_code forgot_send_empty 400 "$(curl -sS -X POST -H 'Content-Type: application/json' \
-  "$BASE/auth/password/forgot/send_code" -d '{}')"
+  "$BASE/auth/password/forgot/send/code" -d '{}')"
 FCAP="$(curl -sS "$BASE/auth/captcha")"
 FCID="$(printf '%s' "$FCAP" | json_get "['data']['captcha_id']")"
 FCCODE="$(redis_cli GET "admin:captcha:$FCID" | tr -d '\r')"
 assert_ok forgot_send_unknown "$(curl -sS -X POST -H 'Content-Type: application/json' \
-  "$BASE/auth/password/forgot/send_code" \
+  "$BASE/auth/password/forgot/send/code" \
   -d "{\"email\":\"nobody_e2e_${TS}@example.invalid\",\"captcha_id\":\"$FCID\",\"captcha_code\":\"$FCCODE\"}")"
 expect_code forgot_reset_bad 400 "$(curl -sS -X POST -H 'Content-Type: application/json' \
   "$BASE/auth/password/forgot/reset" -d "{\"token\":\"bad\",\"new_password\":\"$(enc 'X@12345678')\"}")"
 expect_code email_send_empty 400 "$(curl -sS -X POST -H 'Content-Type: application/json' \
-  "$BASE/auth/email/send_code" -d '{}')"
+  "$BASE/auth/email/send/code" -d '{}')"
 # logout
 LO_LOGIN="$(login_sys "$CP_NAME" "$CP_NEW")"
 assert_ok logout_login "$LO_LOGIN"
@@ -207,13 +207,13 @@ assert_ok shortcut_create "$SC"
 SCID="$(printf '%s' "$SC" | json_get "['data']['id']")"
 register_cleanup "shortcut:$SCID"
 assert_ok shortcut_update "$(curl -sS -X POST "${AUTH[@]}" "$BASE/shortcut/update" -d "{\"id\":\"$SCID\",\"sort\":\"2\"}")"
-check_authz home_pub_notice GET "/notice/published_page?page=1&page_size=10&side=admin" "" 1
-PP="$(http_auth GET "/notice/published_page?page=1&page_size=10&side=admin")"
+check_authz home_pub_notice GET "/notice/published/page?page=1&page_size=10&side=admin" "" 1
+PP="$(http_auth GET "/notice/published/page?page=1&page_size=10&side=admin")"
 assert_ok notice_published_page "$PP"
 assert_page_shape notice_published_page "$PP"
 PUB_ID="$(printf '%s' "$PP" | python3 -c "import sys,json; d=json.load(sys.stdin); items=d['data']['items']; print(items[0]['id'] if items else '')")"
 if [[ -n "$PUB_ID" ]]; then
-  assert_ok notice_published_detail "$(http_auth GET "/notice/published_detail?id=$PUB_ID")"
+  assert_ok notice_published_detail "$(http_auth GET "/notice/published/detail?id=$PUB_ID")"
 fi
 fi
 
@@ -261,12 +261,12 @@ assert_ok user_detail "$(http_auth GET "/user/detail?id=$UPID")"
 assert_ok user_update "$(curl -sS -X POST "${AUTH[@]}" "$BASE/user/update" -d "{\"id\":\"$UPID\",\"nickname\":\"E2E用户改\"}")"
 # bind/unlock 无 reauth → 403；绑非保护角色 sys_admin
 SYS_ADMIN_RID="$(curl -sS "${AUTH[@]}" "$BASE/role/page?page=1&page_size=50" | python3 -c "import sys,json; items=json.load(sys.stdin)['data']['items']; print(next(i['id'] for i in items if i.get('code')=='sys_admin'))")"
-expect_code user_bind_no_reauth 403 "$(curl -sS -X POST "${AUTH[@]}" "$BASE/user/bind_roles" -d "{\"user_id\":\"$UPID\",\"role_ids\":[\"$SYS_ADMIN_RID\"]}")"
+expect_code user_bind_no_reauth 403 "$(curl -sS -X POST "${AUTH[@]}" "$BASE/user/role/bind" -d "{\"user_id\":\"$UPID\",\"role_ids\":[\"$SYS_ADMIN_RID\"]}")"
 refresh_reauth user_bind
-assert_ok user_bind "$(curl -sS -X POST "${AUTH_R[@]}" "$BASE/user/bind_roles" -d "{\"user_id\":\"$UPID\",\"role_ids\":[\"$SYS_ADMIN_RID\"]}")"
-expect_code user_unbind_no_reauth 403 "$(curl -sS -X POST "${AUTH[@]}" "$BASE/user/unbind_roles" -d "{\"user_id\":\"$UPID\",\"role_ids\":[\"$SYS_ADMIN_RID\"]}")"
+assert_ok user_bind "$(curl -sS -X POST "${AUTH_R[@]}" "$BASE/user/role/bind" -d "{\"user_id\":\"$UPID\",\"role_ids\":[\"$SYS_ADMIN_RID\"]}")"
+expect_code user_unbind_no_reauth 403 "$(curl -sS -X POST "${AUTH[@]}" "$BASE/user/role/unbind" -d "{\"user_id\":\"$UPID\",\"role_ids\":[\"$SYS_ADMIN_RID\"]}")"
 refresh_reauth user_unbind
-assert_ok user_unbind "$(curl -sS -X POST "${AUTH_R[@]}" "$BASE/user/unbind_roles" -d "{\"user_id\":\"$UPID\",\"role_ids\":[\"$SYS_ADMIN_RID\"]}")"
+assert_ok user_unbind "$(curl -sS -X POST "${AUTH_R[@]}" "$BASE/user/role/unbind" -d "{\"user_id\":\"$UPID\",\"role_ids\":[\"$SYS_ADMIN_RID\"]}")"
 expect_code user_unlock_no_reauth 403 "$(curl -sS -X POST "${AUTH[@]}" "$BASE/user/unlock" -d "{\"id\":\"$UPID\"}")"
 refresh_reauth user_unlock
 assert_ok user_unlock "$(curl -sS -X POST "${AUTH_R[@]}" "$BASE/user/unlock" -d "{\"id\":\"$UPID\"}")"
@@ -310,12 +310,12 @@ register_cleanup "role:$RID"
 assert_ok role_detail "$(http_auth GET "/role/detail?id=$RID")"
 assert_ok role_update "$(curl -sS -X POST "${AUTH[@]}" "$BASE/role/update" -d "{\"id\":\"$RID\",\"name\":\"E2E角色改\",\"data_scope\":\"1\"}")"
 RES_ID="$(curl -sS "${AUTH[@]}" "$BASE/resource/page?page=1&page_size=5" | python3 -c "import sys,json; print(json.load(sys.stdin)['data']['items'][0]['id'])")"
-expect_code role_bind_no_reauth 403 "$(curl -sS -X POST "${AUTH[@]}" "$BASE/role/bind_resources" -d "{\"role_id\":\"$RID\",\"resource_ids\":[\"$RES_ID\"]}")"
+expect_code role_bind_no_reauth 403 "$(curl -sS -X POST "${AUTH[@]}" "$BASE/role/resource/bind" -d "{\"role_id\":\"$RID\",\"resource_ids\":[\"$RES_ID\"]}")"
 refresh_reauth role_bind
-assert_ok role_bind "$(curl -sS -X POST "${AUTH_R[@]}" "$BASE/role/bind_resources" -d "{\"role_id\":\"$RID\",\"resource_ids\":[\"$RES_ID\"]}")"
-expect_code role_unbind_no_reauth 403 "$(curl -sS -X POST "${AUTH[@]}" "$BASE/role/unbind_resources" -d "{\"role_id\":\"$RID\",\"resource_ids\":[\"$RES_ID\"]}")"
+assert_ok role_bind "$(curl -sS -X POST "${AUTH_R[@]}" "$BASE/role/resource/bind" -d "{\"role_id\":\"$RID\",\"resource_ids\":[\"$RES_ID\"]}")"
+expect_code role_unbind_no_reauth 403 "$(curl -sS -X POST "${AUTH[@]}" "$BASE/role/resource/unbind" -d "{\"role_id\":\"$RID\",\"resource_ids\":[\"$RES_ID\"]}")"
 refresh_reauth role_unbind
-assert_ok role_unbind "$(curl -sS -X POST "${AUTH_R[@]}" "$BASE/role/unbind_resources" -d "{\"role_id\":\"$RID\",\"resource_ids\":[\"$RES_ID\"]}")"
+assert_ok role_unbind "$(curl -sS -X POST "${AUTH_R[@]}" "$BASE/role/resource/unbind" -d "{\"role_id\":\"$RID\",\"resource_ids\":[\"$RES_ID\"]}")"
 expect_code role_delete_no_reauth 403 "$(curl -sS -X POST "${AUTH[@]}" "$BASE/role/delete" -d "{\"ids\":[\"$RID\"]}")"
 refresh_reauth role_delete
 assert_ok role_delete "$(curl -sS -X POST "${AUTH_R[@]}" "$BASE/role/delete" -d "{\"ids\":[\"$RID\"]}")"
@@ -365,7 +365,7 @@ if should_run dict; then
 echo "======== 字典管理 ========"
 check_authz dict_type_page GET "/dict/type/page?page=1&page_size=10"
 # by_code 仅登录
-check_authz dict_by_code GET "/dict/by_code?dict_code=not_exist_code" "" 1
+check_authz dict_by_code GET "/dict/by/code?dict_code=not_exist_code" "" 1
 DTP="$(http_auth GET "/dict/type/page?page=1&page_size=20")"
 assert_ok dict_type_page "$DTP"; assert_page_shape dict_type_page "$DTP"
 NEW_CODE="e2e_dict_${TS}"
@@ -383,7 +383,7 @@ assert_ok dict_item_page "$(http_auth GET "/dict/item/page?page=1&page_size=20&p
 assert_ok dict_item_detail "$(http_auth GET "/dict/item/detail?id=$IID")"
 assert_ok dict_item_update "$(curl -sS -X POST "${AUTH[@]}" "$BASE/dict/item/update" -d "{\"id\":\"$IID\",\"label\":\"项A改\"}")"
 assert_ok dict_type_update "$(curl -sS -X POST "${AUTH[@]}" "$BASE/dict/type/update" -d "{\"id\":\"$DID\",\"label\":\"E2E字典改\"}")"
-DBC="$(http_auth GET "/dict/by_code?dict_code=$NEW_CODE")"
+DBC="$(http_auth GET "/dict/by/code?dict_code=$NEW_CODE")"
 assert_ok dict_by_code "$DBC"
 printf '%s' "$DBC" | python3 -c "
 import sys, json
@@ -470,37 +470,50 @@ fi
 # ---------------------------------------------------------------------------
 if should_run audit; then
 echo "======== 登录/操作日志 ========"
-check_authz audit_login GET "/audit/login_page?page=1&page_size=10"
-check_authz audit_oper GET "/audit/oper_page?page=1&page_size=10"
-check_authz audit_my_login GET "/audit/my_login_page?page=1&page_size=10" "" 1
-check_authz audit_my_oper GET "/audit/my_oper_page?page=1&page_size=10" "" 1
-ALP="$(http_auth GET "/audit/login_page?page=1&page_size=10")"
+check_authz audit_login GET "/audit/login/page?page=1&page_size=10"
+check_authz audit_oper GET "/audit/oper/page?page=1&page_size=10"
+check_authz audit_my_login GET "/audit/my/login/page?page=1&page_size=10" "" 1
+check_authz audit_my_oper GET "/audit/my/oper/page?page=1&page_size=10" "" 1
+ALP="$(http_auth GET "/audit/login/page?page=1&page_size=10")"
 assert_ok audit_login_page "$ALP"; assert_page_shape audit_login_page "$ALP"
-AOP="$(http_auth GET "/audit/oper_page?page=1&page_size=10")"
+AOP="$(http_auth GET "/audit/oper/page?page=1&page_size=10")"
 assert_ok audit_oper_page "$AOP"; assert_page_shape audit_oper_page "$AOP"
-assert_ok audit_my_login "$(http_auth GET "/audit/my_login_page?page=1&page_size=10")"
-assert_ok audit_my_oper "$(http_auth GET "/audit/my_oper_page?page=1&page_size=10")"
-assert_ok audit_integrity "$(http_auth GET "/audit/integrity_check?limit=20")"
+assert_ok audit_my_login "$(http_auth GET "/audit/my/login/page?page=1&page_size=10")"
+assert_ok audit_my_oper "$(http_auth GET "/audit/my/oper/page?page=1&page_size=10")"
+assert_ok audit_integrity "$(http_auth GET "/audit/integrity/check?limit=20")"
 # export 无 reauth / 无登录
-EXP_U="$(curl -sS -o /tmp/e2e_audit_u.csv -w '%{http_code}' "$BASE/audit/login_export?created_from=2020-01-01%2000:00:00&created_to=2099-01-01%2000:00:00")"
+EXP_U="$(curl -sS -o /tmp/e2e_audit_u.csv -w '%{http_code}' "$BASE/audit/login/export?created_from=2020-01-01%2000:00:00&created_to=2099-01-01%2000:00:00")"
 [[ "$EXP_U" == "401" || "$EXP_U" == "200" ]] || true
 # 无 token 时业务/中间件应拒绝：检查非空响应或 http
-EXP_ANON_BODY="$(curl -sS "$BASE/audit/login_export?created_from=2020-01-01%2000:00:00&created_to=2099-01-01%2000:00:00")"
+EXP_ANON_BODY="$(curl -sS "$BASE/audit/login/export?created_from=2020-01-01%2000:00:00&created_to=2099-01-01%2000:00:00")"
 expect_code audit_export_401 401 "$EXP_ANON_BODY"
-expect_code audit_export_no_reauth 403 "$(curl -sS "${AUTH[@]}" "$BASE/audit/login_export?created_from=2020-01-01%2000:00:00&created_to=2099-01-01%2000:00:00")"
+expect_code audit_export_no_reauth 403 "$(curl -sS "${AUTH[@]}" "$BASE/audit/login/export?created_from=2020-01-01%2000:00:00&created_to=2099-01-01%2000:00:00")"
 refresh_reauth audit_exp
 EXP_CODE="$(curl -sS -o /tmp/e2e_audit_login.csv -w '%{http_code}' "${AUTH_R[@]}" \
-  "$BASE/audit/login_export?created_from=2020-01-01%2000:00:00&created_to=2099-01-01%2000:00:00")"
+  "$BASE/audit/login/export?created_from=2020-01-01%2000:00:00&created_to=2099-01-01%2000:00:00")"
 assert_http_ok audit_login_export "$EXP_CODE" "$(head -c 120 /tmp/e2e_audit_login.csv)"
 refresh_reauth audit_exp2
 EXP_CODE2="$(curl -sS -o /tmp/e2e_audit_oper.csv -w '%{http_code}' "${AUTH_R[@]}" \
-  "$BASE/audit/oper_export?created_from=2020-01-01%2000:00:00&created_to=2099-01-01%2000:00:00")"
+  "$BASE/audit/oper/export?created_from=2020-01-01%2000:00:00&created_to=2099-01-01%2000:00:00")"
 assert_http_ok audit_oper_export "$EXP_CODE2" "$(head -c 120 /tmp/e2e_audit_oper.csv)"
 fi
 
 # ---------------------------------------------------------------------------
 if should_run file; then
 echo "======== 文件管理 ========"
+# 本段覆盖 local HMAC private/public；测完还原 provider/access_mode，避免污染后续
+PREV_PROVIDER="$(curl -sS "${AUTH[@]}" "$BASE/config/detail?config_key=storage.provider" | json_get "['data']['config_value']")"
+PREV_ACCESS="$(curl -sS "${AUTH[@]}" "$BASE/config/detail?config_key=storage.access_mode" | json_get "['data']['config_value']")"
+PREV_PUBBASE="$(curl -sS "${AUTH[@]}" "$BASE/config/detail?config_key=storage.public_base_url" | json_get "['data']['config_value']")"
+[[ -n "$PREV_PROVIDER" ]] || PREV_PROVIDER=local
+[[ -n "$PREV_ACCESS" ]] || PREV_ACCESS=private
+restore_file_storage_cfg() {
+  refresh_reauth file_restore || true
+  curl -sS -X POST "${AUTH_R[@]}" "$BASE/config/update" -d "{\"items\":[{\"config_key\":\"storage.provider\",\"config_value\":\"${PREV_PROVIDER}\"},{\"config_key\":\"storage.access_mode\",\"config_value\":\"${PREV_ACCESS}\"},{\"config_key\":\"storage.public_base_url\",\"config_value\":\"${PREV_PUBBASE}\"}]}" >/dev/null || true
+}
+trap 'restore_file_storage_cfg; do_cleanup' EXIT
+refresh_reauth file_local
+assert_ok set_storage_local_private "$(curl -sS -X POST "${AUTH_R[@]}" "$BASE/config/update" -d '{"items":[{"config_key":"storage.provider","config_value":"local"},{"config_key":"storage.access_mode","config_value":"private"}]}')"
 check_authz file_page GET "/file/page?page=1&page_size=10&source=sys"
 FP="$(http_auth GET "/file/page?page=1&page_size=10&source=sys")"
 assert_ok file_page "$FP"; assert_page_shape file_page "$FP"
@@ -538,7 +551,7 @@ OKEY="$(printf '%s' "$INIT" | json_get "['data']['object_key']")"
 printf 'e2e-file-payload' >"$WORKDIR/p.bin"
 SZ=$(wc -c <"$WORKDIR/p.bin" | tr -d ' ')
 HASH=$(sha256sum "$WORKDIR/p.bin" | awk '{print $1}')
-URLR="$(curl -sS -X POST "${AUTH[@]}" "$BASE/file/upload/part_url" \
+URLR="$(curl -sS -X POST "${AUTH[@]}" "$BASE/file/upload/part/url" \
   -d "{\"object_key\":\"$OKEY\",\"upload_id\":\"$UPID\",\"part_number\":\"1\",\"size\":\"$SZ\",\"chunk_sha256\":\"$HASH\"}")"
 assert_ok file_part_url "$URLR"
 HTTP="$(put_upload_part "$TOKEN" "$URLR" "$WORKDIR/p.bin" "$HASH" "$WORKDIR/h.txt")"
@@ -559,21 +572,85 @@ assert_ok file_detail "$DET"
 assert_has file_detail "$DET" "data.object_key"
 OK2="$(printf '%s' "$DET" | json_get "['data']['object_key']")"
 [[ "$OK2" == "$OKEY" ]] || { echo "FAIL detail key"; exit 1; }
-DL="$(http_auth GET "/file/download_url?id=$FID&source=sys")"
+DL="$(http_auth GET "/file/download/url?id=$FID&source=sys")"
 assert_ok file_download_url "$DL"
 assert_has file_download_url "$DL" "data.download_url"
-# raw download（鉴权）
-DH="$(curl -sS -o "$WORKDIR/out.bin" -w '%{http_code}' -H "Authorization: $TOKEN" "$BASE/file/download?key=$(python3 -c "import urllib.parse; print(urllib.parse.quote('''$OKEY'''))")")"
-assert_http_ok file_download "$DH" ""
+DL_URL="$(abs_api_url "$(printf '%s' "$DL" | json_get "['data']['download_url']")")"
+[[ "$DL_URL" == *sig=* ]] || { echo "FAIL private download_url missing sig: $DL_URL" >&2; exit 1; }
+# 签名 GET：无 Authorization
+DH="$(curl -sS -o "$WORKDIR/out.bin" -w '%{http_code}' "$DL_URL")"
+assert_http_ok file_download_signed "$DH" ""
+cmp -s "$WORKDIR/p.bin" "$WORKDIR/out.bin" || { echo "FAIL download content mismatch" >&2; exit 1; }
+echo "OK   file_download_signed.content"
+# 裸 key 无签名应拒绝（业务码 403；HTTP 可能仍为 200）
+BARE_BODY="$(curl -sS "$BASE/file/download?key=$(python3 -c "import urllib.parse; print(urllib.parse.quote('''$OKEY'''))")")"
+expect_code file_download_bare_denied 403 "$BARE_BODY"
+# PUT 去掉 sig 应失败
+PUT_NOSIG="$(printf '%s' "$URLR" | json_get "['data']['upload_url']" | sed -E 's/[?&]sig=[^&]*//')"
+PUT_NOSIG="$(abs_api_url "$PUT_NOSIG")"
+NOSIG_BODY="$(curl -sS -X PUT "$PUT_NOSIG" \
+  -H "Content-Type: application/octet-stream" -H "X-Chunk-SHA256: $HASH" \
+  -H "Content-Length: $SZ" --data-binary @"$WORKDIR/p.bin")"
+expect_code file_put_part_nosig_denied 403 "$NOSIG_BODY"
 # public：private 模式期望业务拒绝
-PUBB="$(curl -sS "$BASE/file/public?key=$(python3 -c "import urllib.parse; print(urllib.parse.quote('''$OKEY'''))")")"
+QKEY="$(python3 -c "import urllib.parse; print(urllib.parse.quote('''$OKEY'''))")"
+PUBB="$(curl -sS "$BASE/file/public?key=$QKEY")"
 expect_code file_public_private 403 "$PUBB"
 # biz 源列表
 assert_ok file_page_biz "$(http_auth GET "/file/page?page=1&page_size=10&source=biz")"
-# 硬删
+# 硬删 private 文件
 assert_ok file_delete "$(curl -sS -X POST "${AUTH[@]}" "$BASE/file/delete" -d "{\"ids\":[\"$FID\"],\"source\":\"sys\"}")"
 CLEANUP_IDS=($(printf '%s\n' "${CLEANUP_IDS[@]+"${CLEANUP_IDS[@]}"}" | grep -v "^file:$FID$" || true))
 expect_code file_detail_gone 404 "$(http_auth GET "/file/detail?id=$FID&source=sys")"
+
+# ---- public 直链模式 ----
+echo "======== 文件 public 直链 ========"
+refresh_reauth file_public
+assert_ok set_access_public "$(curl -sS -X POST "${AUTH_R[@]}" "$BASE/config/update" -d '{"items":[{"config_key":"storage.access_mode","config_value":"public"},{"config_key":"storage.public_base_url","config_value":"http://127.0.0.1:8888"}]}')"
+set +e
+(
+  set -e
+  INIT2="$(curl -sS -X POST "${AUTH[@]}" "$BASE/file/upload/init" -d '{"original_name":"e2e-pub.txt","content_type":"text/plain"}')"
+  assert_ok file_init_public "$INIT2"
+  UPID2="$(printf '%s' "$INIT2" | json_get "['data']['upload_id']")"
+  OKEY2="$(printf '%s' "$INIT2" | json_get "['data']['object_key']")"
+  printf 'e2e-public-payload' >"$WORKDIR/p2.bin"
+  SZ2=$(wc -c <"$WORKDIR/p2.bin" | tr -d ' ')
+  HASH2=$(sha256sum "$WORKDIR/p2.bin" | awk '{print $1}')
+  URLR2="$(curl -sS -X POST "${AUTH[@]}" "$BASE/file/upload/part/url" \
+    -d "{\"object_key\":\"$OKEY2\",\"upload_id\":\"$UPID2\",\"part_number\":\"1\",\"size\":\"$SZ2\",\"chunk_sha256\":\"$HASH2\"}")"
+  assert_ok file_part_url_public "$URLR2"
+  HTTP2="$(put_upload_part "$TOKEN" "$URLR2" "$WORKDIR/p2.bin" "$HASH2" "$WORKDIR/h2.txt")"
+  [[ "$HTTP2" == "200" ]] || { echo "FAIL put_part public http=$HTTP2"; cat "$WORKDIR/h2.txt"; exit 1; }
+  ETAG2=$(awk 'BEGIN{FS=": "} tolower($1)=="etag"{gsub(/\r|"/,"",$2); print $2; exit}' "$WORKDIR/h2.txt")
+  [[ -n "$ETAG2" ]] || ETAG2="$HASH2"
+  COMP2="$(curl -sS -X POST "${AUTH[@]}" "$BASE/file/upload/complete" \
+    -d "{\"object_key\":\"$OKEY2\",\"upload_id\":\"$UPID2\",\"parts\":[{\"part_number\":\"1\",\"size\":\"$SZ2\",\"sha256\":\"$HASH2\",\"etag\":\"$ETAG2\"}]}")"
+  assert_ok file_complete_public "$COMP2"
+  FID2="$(printf '%s' "$COMP2" | json_get "['data']['id']")"
+  register_cleanup "file:$FID2"
+  PUB_URL="$(printf '%s' "$COMP2" | json_get "['data']['url']")"
+  [[ "$PUB_URL" != *sig=* ]] || { echo "FAIL public url has sig: $PUB_URL" >&2; exit 1; }
+  [[ "$PUB_URL" == *file/public* ]] || { echo "FAIL public url expect file/public: $PUB_URL" >&2; exit 1; }
+  DL2="$(http_auth GET "/file/download/url?id=$FID2&source=sys")"
+  assert_ok file_download_url_public "$DL2"
+  DL2_URL="$(abs_api_url "$(printf '%s' "$DL2" | json_get "['data']['download_url']")")"
+  [[ "$DL2_URL" != *sig=* ]] || { echo "FAIL download_url public has sig" >&2; exit 1; }
+  PH="$(curl -sS -o "$WORKDIR/out2.bin" -w '%{http_code}' "$DL2_URL")"
+  assert_http_ok file_public_get "$PH" ""
+  cmp -s "$WORKDIR/p2.bin" "$WORKDIR/out2.bin" || { echo "FAIL public download content" >&2; exit 1; }
+  echo "OK   file_public_direct.content"
+  assert_ok file_delete_public "$(curl -sS -X POST "${AUTH[@]}" "$BASE/file/delete" -d "{\"ids\":[\"$FID2\"],\"source\":\"sys\"}")"
+  CLEANUP_IDS=($(printf '%s\n' "${CLEANUP_IDS[@]+"${CLEANUP_IDS[@]}"}" | grep -v "^file:$FID2$" || true))
+)
+PUB_RC=$?
+set -e
+restore_file_storage_cfg
+trap do_cleanup EXIT
+[[ "$PUB_RC" -eq 0 ]] || exit "$PUB_RC"
+# 还原后 public 入口应对非公开模式拒绝
+PUBB2="$(curl -sS "$BASE/file/public?key=sys/nope")"
+expect_code file_public_restored 403 "$PUBB2"
 rm -rf "$WORKDIR"
 fi
 

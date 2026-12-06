@@ -45,7 +45,7 @@ func (l *NoticeUpdateLogic) NoticeUpdate(req *types.NoticeUpdateReq) error {
 	}
 	// 2. 按入参覆盖可改字段（传了才改；标题/正文若传则不可变空白）
 	if req.Title != "" {
-		title, _, _, err := normalizeNoticeText(req.Title, "x", "", false)
+		title, _, _, err := NormalizeNoticeText(req.Title, "x", "", false)
 		if err != nil {
 			return err
 		}
@@ -55,7 +55,7 @@ func (l *NoticeUpdateLogic) NoticeUpdate(req *types.NoticeUpdateReq) error {
 		row.Title = title
 	}
 	if req.Content != "" {
-		_, content, _, err := normalizeNoticeText("x", req.Content, "", false)
+		_, content, _, err := NormalizeNoticeText("x", req.Content, "", false)
 		if err != nil {
 			return err
 		}
@@ -65,21 +65,21 @@ func (l *NoticeUpdateLogic) NoticeUpdate(req *types.NoticeUpdateReq) error {
 		row.Content = content
 	}
 	if req.Type != "" {
-		v, err := parseNoticeType(req.Type, row.Type)
+		v, err := ParseNoticeType(req.Type, row.Type)
 		if err != nil {
 			return err
 		}
 		row.Type = v
 	}
 	if req.Status != "" {
-		v, err := parseNoticeStatus(req.Status, row.Status)
+		v, err := ParseNoticeStatus(req.Status, row.Status)
 		if err != nil {
 			return err
 		}
 		row.Status = v
 	}
 	if req.Side != "" {
-		side, err := parseNoticeSide(req.Side, "")
+		side, err := ParseNoticeSide(req.Side, "")
 		if err != nil {
 			return err
 		}
@@ -93,17 +93,17 @@ func (l *NoticeUpdateLogic) NoticeUpdate(req *types.NoticeUpdateReq) error {
 		row.Sort = v
 	}
 	if req.Remark != "" {
-		_, _, remark, err := normalizeNoticeText("x", "x", req.Remark, false)
+		_, _, remark, err := NormalizeNoticeText("x", "x", req.Remark, false)
 		if err != nil {
 			return err
 		}
 		row.Remark = remark
 	}
-	applyPublishAt(row, time.Now())
+	ApplyPublishAt(row, time.Now())
 	row.UpdatedBy = op
 	if err := l.svcCtx.Repo.Notice.Save(l.ctx, row); err != nil {
 		return err
 	}
-	operlog.SetSummary(l.ctx, "更新通知公告「"+summaryTitle(row.Title)+"」")
+	operlog.SetSummary(l.ctx, "更新通知公告「"+SummaryTitle(row.Title)+"」")
 	return nil
 }

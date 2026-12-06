@@ -13,8 +13,8 @@ type UserBindRolesReq {
 )
 service system {
 	@handler UserBindRoles
-	post /user/bind_roles (UserBindRolesReq)
+	post /user/role/bind (UserBindRolesReq)
 
 	@handler UserUnbindRoles
-	post /user/unbind_roles (UserBindRolesReq)
+	post /user/role/unbind (UserBindRolesReq)
 }

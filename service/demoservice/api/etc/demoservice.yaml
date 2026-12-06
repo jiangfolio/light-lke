@@ -17,6 +17,7 @@ Storage:
     FullContentHash: false
   Local:
     Root: ./data/storage
+    SignSecret: demoservice-local-sign-secret
   S3:
     Endpoint: http://127.0.0.1:9000
     Region: us-east-1

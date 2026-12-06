@@ -29,7 +29,7 @@ func ParseSource(s string) (string, error) {
 	return s, nil
 }
 
-func toSysFileInfo(row *sysfile.SysFile, url string) types.FileInfo {
+func ToSysFileInfo(row *sysfile.SysFile, url string) types.FileInfo {
 	return types.FileInfo{
 		Id:           idconvert.FormatID(row.Id),
 		Source:       SourceSys,
@@ -51,7 +51,7 @@ func toSysFileInfo(row *sysfile.SysFile, url string) types.FileInfo {
 	}
 }
 
-func toBizFileInfo(row *bizfile.BizFile, url string) types.FileInfo {
+func ToBizFileInfo(row *bizfile.BizFile, url string) types.FileInfo {
 	return types.FileInfo{
 		Id:           idconvert.FormatID(row.Id),
 		Source:       SourceBiz,

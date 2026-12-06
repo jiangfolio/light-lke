@@ -90,6 +90,10 @@ func (s *s3Store) Initiate(ctx context.Context, key string, opts InitiateOpts) (
 	if opts.ContentType != "" {
 		in.ContentType = aws.String(opts.ContentType)
 	}
+	// public 直链模式：对象 ACL public-read，便于匿名 GET（BucketOwnerEnforced 时需改用桶策略）
+	if s.cfg.AccessMode == AccessPublic {
+		in.ACL = types.ObjectCannedACLPublicRead
+	}
 	out, err := s.client.CreateMultipartUpload(ctx, in)
 	if err != nil {
 		return "", fmt.Errorf("s3 create multipart: %w", err)

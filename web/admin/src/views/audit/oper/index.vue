@@ -9,7 +9,7 @@ import PageSearch from '@/components/page-search/index.vue'
 import PageTable from '@/components/page-table/index.vue'
 import { usePageReload } from '@/composables/use-page-reload'
 import { usePermission } from '@/composables/use-permission'
-import { withEllipsisColumns } from '@/lib/table'
+import { withEllipsisColumns } from '@/lib/ui/table'
 
 defineOptions({ name: 'SystemAuditOper' })
 

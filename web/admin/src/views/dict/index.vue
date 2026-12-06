@@ -16,7 +16,7 @@ import EllipsisText from '@/components/ellipsis-text/index.vue'
 import PageSearch from '@/components/page-search/index.vue'
 import PageTable from '@/components/page-table/index.vue'
 import { usePageReload } from '@/composables/use-page-reload'
-import { tableScrollX, withEllipsisColumns } from '@/lib/table'
+import { tableScrollX, withEllipsisColumns } from '@/lib/ui/table'
 
 defineOptions({ name: 'SystemDict' })
 

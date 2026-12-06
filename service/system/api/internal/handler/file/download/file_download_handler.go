@@ -4,27 +4,40 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
+	"time"
 
-	"github.com/jiangbyte/light-gozero/common/authctx"
 	"github.com/jiangbyte/light-gozero/common/errorx"
-	"github.com/jiangbyte/light-gozero/common/perm"
 	"github.com/jiangbyte/light-gozero/common/storage"
-	filelogic "github.com/jiangbyte/light-gozero/service/system/api/internal/logic/file"
 	"github.com/jiangbyte/light-gozero/service/system/api/internal/svc"
 	"github.com/zeromicro/go-zero/rest/httpx"
 	"gorm.io/gorm"
 )
 
-// FileDownloadHandler 鉴权后流式下载；须具备下载权限且 key 在元数据中存在。
+type localURLVerifier interface {
+	VerifySignedRequest(method, path string, query url.Values, now time.Time) error
+}
+
+// FileDownloadHandler 签名直链下载（无 Auth）；校验 HMAC 后流式输出。
 func FileDownloadHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		// 1. 权限与规范化 key
-		if err := svcCtx.RbacGuard.Require(r.Context(), authctx.UserId(r.Context()), perm.SystemFileDownloadURL); err != nil {
-			httpx.ErrorCtx(r.Context(), w, err)
+		store, err := svcCtx.FileStore.Get(r.Context())
+		if err != nil {
+			httpx.ErrorCtx(r.Context(), w, errorx.New(500, "存储不可用"))
 			return
 		}
+		v, ok := store.(localURLVerifier)
+		if !ok {
+			httpx.ErrorCtx(r.Context(), w, errorx.New(400, "当前存储不支持签名下载"))
+			return
+		}
+		if err := v.VerifySignedRequest(r.Method, r.URL.Path, r.URL.Query(), time.Now()); err != nil {
+			httpx.ErrorCtx(r.Context(), w, errorx.New(403, "签名无效或已过期"))
+			return
+		}
+
 		raw := strings.TrimSpace(r.URL.Query().Get("key"))
 		if raw == "" {
 			httpx.ErrorCtx(r.Context(), w, errorx.New(400, "key 不能为空"))
@@ -36,18 +49,13 @@ func FileDownloadHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 			return
 		}
 
-		// 2. 仅允许下载已登记元数据的对象；sys 校验属主/全局，biz 仅依赖入口文件权限
-		if meta, sErr := svcCtx.Repo.SysFile.FindByObjectKey(r.Context(), key); sErr == nil {
-			if err := filelogic.AssertCanAccessSysFile(r.Context(), svcCtx, meta.CreatedBy); err != nil {
-				httpx.ErrorCtx(r.Context(), w, err)
+		// 元数据须已登记（sys 或 biz）
+		if _, sErr := svcCtx.Repo.SysFile.FindByObjectKey(r.Context(), key); sErr != nil {
+			if !errors.Is(sErr, gorm.ErrRecordNotFound) {
+				httpx.ErrorCtx(r.Context(), w, sErr)
 				return
 			}
-		} else if !errors.Is(sErr, gorm.ErrRecordNotFound) {
-			httpx.ErrorCtx(r.Context(), w, sErr)
-			return
-		} else {
-			_, bErr := svcCtx.Repo.BizFile.FindByObjectKey(r.Context(), key)
-			if bErr != nil {
+			if _, bErr := svcCtx.Repo.BizFile.FindByObjectKey(r.Context(), key); bErr != nil {
 				if errors.Is(bErr, gorm.ErrRecordNotFound) {
 					httpx.ErrorCtx(r.Context(), w, errorx.New(404, "文件不存在"))
 					return
@@ -57,12 +65,6 @@ func FileDownloadHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 			}
 		}
 
-		// 3. Open 流式写出（强制 attachment，防浏览器执行）
-		store, err := svcCtx.FileStore.Get(r.Context())
-		if err != nil {
-			httpx.ErrorCtx(r.Context(), w, errorx.New(500, "存储不可用"))
-			return
-		}
 		rc, info, err := store.Open(r.Context(), key)
 		if err != nil {
 			httpx.ErrorCtx(r.Context(), w, storage.MapError(err))

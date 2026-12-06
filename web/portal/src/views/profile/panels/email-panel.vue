@@ -6,7 +6,7 @@ import { message } from 'antdv-next'
 import { reactive, ref } from 'vue'
 
 import { bindEmailConfirm, bindEmailSend, fetchCaptcha } from '@/api/auth'
-import { validateCaptchaCode, validateEmail, validateOtpCode } from '@/lib/auth-policy'
+import { validateCaptchaCode, validateEmail, validateOtpCode } from '@/lib/auth/policy'
 
 const submitting = ref(false)
 const sending = ref(false)

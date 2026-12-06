@@ -57,17 +57,7 @@ type NoticePageResp {
 	Total    string       `json:"total"`
 }
 
-type NoticePublishedPageReq {
-	Page     string `form:"page"`
-	PageSize string `form:"page_size"`
-	Side     string `form:"side,optional"`
-	Title    string `form:"title,optional"`
-	Type     string `form:"type,optional"`
-}
 
-type NoticePublishedDetailReq {
-	Id string `form:"id"`
-}
 
 @server (
 	prefix:     /api/v1
@@ -91,9 +81,5 @@ service system {
 	@handler NoticePage
 	get /notice/page (NoticePageReq) returns (NoticePageResp)
 
-	@handler NoticePublishedPage
-	get /notice/published_page (NoticePublishedPageReq) returns (NoticePageResp)
 
-	@handler NoticePublishedDetail
-	get /notice/published_detail (NoticePublishedDetailReq) returns (NoticeInfo)
 }

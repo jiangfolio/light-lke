@@ -5,16 +5,13 @@ import (
 	"io"
 	"time"
 
-	"github.com/jiangbyte/light-gozero/common/authctx"
+	"github.com/jiangbyte/light-gozero/common/convert"
 	"github.com/jiangbyte/light-gozero/common/errorx"
-	"github.com/jiangbyte/light-gozero/common/idconvert"
-	"github.com/jiangbyte/light-gozero/common/perm"
+	"github.com/jiangbyte/light-gozero/common/storage"
 	"github.com/jiangbyte/light-gozero/service/system/api/internal/model/sysfile"
 	"github.com/jiangbyte/light-gozero/service/system/api/internal/svc"
 	"github.com/jiangbyte/light-gozero/service/system/api/internal/types"
 
-	"github.com/jiangbyte/light-gozero/common/convert"
-	"github.com/jiangbyte/light-gozero/common/storage"
 	"github.com/zeromicro/go-zero/core/logx"
 	"gorm.io/gorm"
 )
@@ -33,13 +30,8 @@ func NewFilePutPartLogic(ctx context.Context, svcCtx *svc.ServiceContext) *FileP
 	}
 }
 
-// FilePutPart 接收分片二进制流并校验会话所有者。
+// FilePutPart 接收签名 URL 分片流（无登录态）；会话归属在 part/url 签发时已校验。
 func (l *FilePutPartLogic) FilePutPart(key, uploadID string, partNumber int, size int64, chunkSHA256 string, body io.Reader) (*types.FilePutPartResp, error) {
-	// 1. 权限与入参
-	if err := l.svcCtx.RbacGuard.Require(l.ctx, authctx.UserId(l.ctx), perm.SystemFileUpload); err != nil {
-		return nil, err
-	}
-	uid, _ := idconvert.ParseID(authctx.UserId(l.ctx))
 	if key == "" || uploadID == "" || partNumber < 1 || size <= 0 || chunkSHA256 == "" {
 		return nil, errorx.New(400, "分片参数不完整")
 	}
@@ -50,7 +42,7 @@ func (l *FilePutPartLogic) FilePutPart(key, uploadID string, partNumber int, siz
 		}
 		return nil, err
 	}
-	if sess.CreatedBy != uid || sess.ObjectKey != key {
+	if sess.ObjectKey != key {
 		return nil, errorx.New(403, "无权操作该上传会话")
 	}
 	if sess.Status != sysfile.UploadStatusUploading {
@@ -60,7 +52,6 @@ func (l *FilePutPartLogic) FilePutPart(key, uploadID string, partNumber int, siz
 		return nil, errorx.New(410, "上传会话已过期")
 	}
 
-	// 2. 写入分片
 	store, err := l.svcCtx.FileStore.Get(l.ctx)
 	if err != nil {
 		return nil, errorx.New(500, "存储不可用")

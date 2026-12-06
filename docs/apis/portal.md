@@ -97,7 +97,7 @@ type LoginUser struct {
 
 无业务 `data`（成功时包络中可无 `data` 字段）。
 
-### 4. GET `/api/v1/auth/public_key`
+### 4. GET `/api/v1/auth/public/key`
 
 - **说明**：认证-获取国密公钥
 - **鉴权**：公开
@@ -186,7 +186,7 @@ type BindEmailConfirmReq struct {
 
 无业务 `data`（成功时包络中可无 `data` 字段）。
 
-### 8. POST `/api/v1/auth/email/bind/send_code`
+### 8. POST `/api/v1/auth/email/bind/send/code`
 
 - **说明**：绑定邮箱-发送验证码
 - **鉴权**：Auth + OperLog
@@ -208,7 +208,7 @@ type BindEmailSendReq struct {
 
 无业务 `data`（成功时包络中可无 `data` 字段）。
 
-### 9. POST `/api/v1/auth/email/send_code`
+### 9. POST `/api/v1/auth/email/send/code`
 
 - **说明**：发送邮箱登录验证码
 - **鉴权**：公开
@@ -232,7 +232,7 @@ type SendEmailCodeReq struct {
 
 ## 认证 / 密码
 
-### 10. POST `/api/v1/auth/change_password`
+### 10. POST `/api/v1/auth/password/change`
 
 - **说明**：修改密码
 - **鉴权**：Auth + OperLog
@@ -272,7 +272,7 @@ type ForgotResetReq struct {
 
 无业务 `data`（成功时包络中可无 `data` 字段）。
 
-### 12. POST `/api/v1/auth/password/forgot/send_code`
+### 12. POST `/api/v1/auth/password/forgot/send/code`
 
 - **说明**：忘记密码-发送验证码
 - **鉴权**：公开
@@ -405,7 +405,7 @@ type ConfigPublicResp struct {
 
 ## 字典
 
-### 18. GET `/api/v1/dict/by_code`
+### 18. GET `/api/v1/dict/by/code`
 
 - **说明**：字典-按编码查询
 - **鉴权**：公开
@@ -450,7 +450,7 @@ type FileKeyReq struct {
 
 见上方「响应形态」；无 JSON `data` 结构（错误时可能返回 JSON 包络）。
 
-### 20. GET `/api/v1/file/download_url`
+### 20. GET `/api/v1/file/download/url`
 
 - **说明**：文件-获取下载 URL
 - **鉴权**：Auth + OperLog
@@ -608,7 +608,7 @@ type FilePutPartResp struct {
 }
 ```
 
-### 26. POST `/api/v1/file/upload/part_url`
+### 26. POST `/api/v1/file/upload/part/url`
 
 - **说明**：获取分片上传 URL
 - **鉴权**：Auth + OperLog

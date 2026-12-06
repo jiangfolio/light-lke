@@ -2,7 +2,7 @@
 /**
  * 个人中心-基本资料：昵称走自助 profile；头像走独立 avatar/update。
  */
-import { uploadMultipartFile } from '@light/shared/file-upload'
+import { uploadMultipartFile } from '@/lib/file/upload'
 import { message } from 'antdv-next'
 import { computed, nextTick, onMounted, reactive, ref } from 'vue'
 
@@ -10,7 +10,7 @@ import { fetchProfileMe, updateProfile } from '@/api/system/profile'
 import { updateUserAvatar, userAvatarUrl } from '@/api/system/user'
 import AvatarCropper from '@/components/avatar-cropper/index.vue'
 import { http } from '@/lib/http'
-import { getToken, setUserInfo } from '@/lib/auth-token'
+import { setUserInfo } from '@/lib/auth/token'
 import { useUserStore } from '@/stores/user'
 
 const userStore = useUserStore()
@@ -96,7 +96,6 @@ async function onCropConfirm(blob: Blob) {
       contentType: 'image/jpeg',
       bizType: 'avatar',
       bizId: uid,
-      authToken: getToken() || undefined,
     })
     // 2. 独立接口落库 object_key
     await updateUserAvatar(done.object_key)

@@ -46,7 +46,7 @@ type PartOpts struct {
 	Size        int64
 }
 
-// PartPrep 分片准备结果；local 可为空，s3 含预签名。
+// PartPrep 分片准备结果（local HMAC / s3 预签名均含 UploadURL）。
 type PartPrep struct {
 	UploadURL string
 	Headers   map[string]string
@@ -112,6 +112,10 @@ type Config struct {
 // LocalConfig 本地盘配置。
 type LocalConfig struct {
 	Root string
+	// SignSecret 本地预签名 HMAC 密钥（进程注入，不进 sys_config / 运营 yaml）。
+	SignSecret string `json:",optional"`
+	// APIPrefix 签名 URL 路径前缀；空则默认 /api/v1，由 Manager/代码注入，勿作运营配置。
+	APIPrefix string `json:",optional"`
 }
 
 // S3Config S3 兼容配置。
@@ -181,6 +185,12 @@ func (c *Config) NormalizeAndValidate() error {
 	case ProviderLocal:
 		if strings.TrimSpace(c.Local.Root) == "" {
 			return fmt.Errorf("%w: Local.Root required", ErrInvalidConfig)
+		}
+		if strings.TrimSpace(c.Local.SignSecret) == "" {
+			return fmt.Errorf("%w: Local.SignSecret required", ErrInvalidConfig)
+		}
+		if strings.TrimSpace(c.Local.APIPrefix) == "" {
+			c.Local.APIPrefix = "/api/v1"
 		}
 	case ProviderS3:
 		if strings.TrimSpace(c.S3.Bucket) == "" {

@@ -2,8 +2,6 @@ package download
 
 import (
 	"context"
-	filelogic "github.com/jiangbyte/light-gozero/service/system/api/internal/logic/file"
-	"net/url"
 	"time"
 
 	"github.com/jiangbyte/light-gozero/common/appcfg"
@@ -12,6 +10,7 @@ import (
 	"github.com/jiangbyte/light-gozero/common/idconvert"
 	"github.com/jiangbyte/light-gozero/common/perm"
 	"github.com/jiangbyte/light-gozero/common/storage"
+	filelogic "github.com/jiangbyte/light-gozero/service/system/api/internal/logic/file"
 	"github.com/jiangbyte/light-gozero/service/system/api/internal/svc"
 	"github.com/jiangbyte/light-gozero/service/system/api/internal/types"
 
@@ -33,9 +32,8 @@ func NewFileDownloadUrlLogic(ctx context.Context, svcCtx *svc.ServiceContext) *F
 	}
 }
 
-// FileDownloadUrl 按配置组装下载地址：public 用稳定 URL；private+s3 预签名；private+local 鉴权流式入口。
+// FileDownloadUrl 按 AccessMode 组装下载地址：public 直链；private 预签名（local HMAC / s3）。
 func (l *FileDownloadUrlLogic) FileDownloadUrl(req *types.FileDownloadUrlReq) (resp *types.FileDownloadUrlResp, err error) {
-	// 1. 权限与加载元数据
 	if err := l.svcCtx.RbacGuard.Require(l.ctx, authctx.UserId(l.ctx), perm.SystemFileDownloadURL); err != nil {
 		return nil, err
 	}
@@ -71,7 +69,6 @@ func (l *FileDownloadUrlLogic) FileDownloadUrl(req *types.FileDownloadUrlReq) (r
 		objectKey = row.ObjectKey
 	}
 
-	// 2. 按 AccessMode / Provider 组装
 	store, err := l.svcCtx.FileStore.Get(l.ctx)
 	if err != nil {
 		return nil, errorx.New(500, "存储不可用")
@@ -83,22 +80,14 @@ func (l *FileDownloadUrlLogic) FileDownloadUrl(req *types.FileDownloadUrlReq) (r
 		}
 		return &types.FileDownloadUrlResp{DownloadUrl: u}, nil
 	}
-	if store.Capabilities().PresignGet {
-		sec := l.svcCtx.AppConfig.GetInt(l.ctx, appcfg.KeyStorageS3PresignExpireSeconds, appcfg.DefaultStorageS3PresignExpireSec)
-		expire := time.Duration(sec) * time.Second
-		u, pErr := store.PresignGet(l.ctx, objectKey, expire)
-		if pErr != nil {
-			return nil, storage.MapError(pErr)
-		}
-		return &types.FileDownloadUrlResp{
-			DownloadUrl: u,
-			ExpiresAt:   time.Now().UTC().Add(expire).Format(time.RFC3339),
-		}, nil
+	sec := l.svcCtx.AppConfig.GetInt(l.ctx, appcfg.KeyStorageS3PresignExpireSeconds, appcfg.DefaultStorageS3PresignExpireSec)
+	expire := time.Duration(sec) * time.Second
+	u, pErr := store.PresignGet(l.ctx, objectKey, expire)
+	if pErr != nil {
+		return nil, storage.MapError(pErr)
 	}
-	// local private：鉴权流式下载入口（需带登录态）
-	q := url.Values{}
-	q.Set("key", objectKey)
 	return &types.FileDownloadUrlResp{
-		DownloadUrl: filelogic.ApiV1Prefix + "/file/download?" + q.Encode(),
+		DownloadUrl: u,
+		ExpiresAt:   time.Now().UTC().Add(expire).Format(time.RFC3339),
 	}, nil
 }

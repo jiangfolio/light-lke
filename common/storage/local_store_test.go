@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func testLocalCfg(t *testing.T, access string) Config {
@@ -21,7 +22,11 @@ func testLocalCfg(t *testing.T, access string) Config {
 		ChunkSizeBytes:      64,
 		MaxObjectBytes:      1024,
 		UploadExpireSeconds: 3600,
-		Local:               LocalConfig{Root: root},
+		Local: LocalConfig{
+			Root:       root,
+			SignSecret: "test-sign-secret",
+			APIPrefix:  "/api/v1",
+		},
 	}
 	if access == AccessPublic {
 		cfg.PublicBaseURL = "https://api.example.com"
@@ -120,11 +125,34 @@ func TestLocalChecksumAndConflict(t *testing.T) {
 	if _, err := store.PutPart(ctx, key, id, 1, bytes.NewReader(other), int64(len(other)), shaHex(other)); !errors.Is(err, ErrPartExistsConflict) {
 		t.Fatalf("want conflict, got %v", err)
 	}
-	if _, err := store.PresignGet(ctx, key, 0); !errors.Is(err, ErrNotSupported) {
-		t.Fatalf("local private PresignGet: %v", err)
+	caps := store.Capabilities()
+	if !caps.DirectUpload || !caps.ServerPutPart || !caps.PresignGet || caps.PublicURL {
+		t.Fatalf("private caps=%+v", caps)
+	}
+	u, err := store.PresignGet(ctx, key, time.Minute)
+	if err != nil || !strings.Contains(u, "sig=") || !strings.Contains(u, "/file/download") {
+		t.Fatalf("local private PresignGet: u=%q err=%v", u, err)
+	}
+	prep, err := store.PreparePart(ctx, key, id, 1, PartOpts{Size: int64(len(body)), ChunkSHA256: shaHex(body)})
+	if err != nil || !strings.Contains(prep.UploadURL, "sig=") || !strings.Contains(prep.UploadURL, "/file/upload/part") {
+		t.Fatalf("PreparePart: %+v err=%v", prep, err)
 	}
 	if _, err := store.PublicURL(key); !errors.Is(err, ErrNotSupported) {
 		t.Fatalf("local private PublicURL: %v", err)
+	}
+}
+
+func TestLocalPublicPresignGetNotSupported(t *testing.T) {
+	store, err := New(testLocalCfg(t, AccessPublic))
+	if err != nil {
+		t.Fatal(err)
+	}
+	caps := store.Capabilities()
+	if !caps.DirectUpload || !caps.ServerPutPart || caps.PresignGet || !caps.PublicURL {
+		t.Fatalf("public caps=%+v", caps)
+	}
+	if _, err := store.PresignGet(context.Background(), "k", time.Minute); !errors.Is(err, ErrNotSupported) {
+		t.Fatalf("public PresignGet: %v", err)
 	}
 }
 

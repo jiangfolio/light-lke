@@ -147,7 +147,7 @@ func NewServiceContext(c config.Config) *ServiceContext {
 	rateMw := middleware.NewRateLimitMiddleware(rdb, appCfg)
 
 	// 4. 对象存储（与 system 共用 sys_config；公开路径走 portal 网关前缀）
-	fileStore := storage.NewManager(appCfg, c.Storage.AllowInsecurePublicURL, "/api/v1/file/public")
+	fileStore := storage.NewManager(appCfg, c.Storage.AllowInsecurePublicURL, "/api/v1/file/public", c.PwdCipher.PrivateKey, "/api/v1")
 	if st, err := fileStore.Get(context.Background()); err != nil {
 		panic(err)
 	} else {

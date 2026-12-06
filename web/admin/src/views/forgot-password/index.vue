@@ -8,7 +8,7 @@ import { useRoute, useRouter } from 'vue-router'
 
 import { fetchCaptcha, fetchPublicKey, forgotReset, forgotSendCode } from '@/api/system/auth'
 import { fetchPublicConfig } from '@/api/system/config'
-import { encryptPassword } from '@/lib/crypto/sm2'
+import { encryptPassword } from '@/lib/auth/sm2'
 import {
   DEFAULT_AUTH_PUBLIC_POLICY,
   formatPasswordPolicyHint,
@@ -16,7 +16,7 @@ import {
   validateCaptchaCode,
   validateEmail,
   validateNewPassword,
-} from '@/lib/auth-policy'
+} from '@/lib/auth/policy'
 
 const router = useRouter()
 const route = useRoute()

@@ -62,13 +62,13 @@ func (m *RateLimitMiddleware) Handle(next http.HandlerFunc) http.HandlerFunc {
 func (m *RateLimitMiddleware) pick(path string) (string, bool) {
 	switch {
 	case strings.HasSuffix(path, "/auth/login"),
-		strings.HasSuffix(path, "/auth/email/send_code"),
-		strings.HasSuffix(path, "/auth/password/forgot/send_code"),
+		strings.HasSuffix(path, "/auth/email/send/code"),
+		strings.HasSuffix(path, "/auth/password/forgot/send/code"),
 		strings.HasSuffix(path, "/auth/password/forgot/reset"):
 		return "login", true
 	case strings.HasSuffix(path, "/auth/captcha"):
 		return "captcha", true
-	case strings.HasSuffix(path, "/auth/public_key"):
+	case strings.HasSuffix(path, "/auth/public/key"):
 		return "pubkey", true
 	default:
 		return "", false

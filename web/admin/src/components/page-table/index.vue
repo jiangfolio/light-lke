@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useAttrs, watch } from 'vue'
 
-import { tableScrollX, withEllipsisColumns } from '@/lib/table'
+import { tableScrollX, withEllipsisColumns } from '@/lib/ui/table'
 
 /**
  * 内容卡片：工具栏（左操作/右工具）+ 表体滚动区 + 独立分页脚部。

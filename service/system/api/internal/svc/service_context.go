@@ -148,7 +148,7 @@ func NewServiceContext(c config.Config) *ServiceContext {
 	rateMw := middleware.NewRateLimitMiddleware(rdb, appCfg, "b", "admin:rl:")
 
 	// 4. 对象存储（全部运营项与密钥来自 sys_config），供后续 file 模块注入
-	fileStore := storage.NewManager(appCfg, c.Storage.AllowInsecurePublicURL, "/api/v1/file/public")
+	fileStore := storage.NewManager(appCfg, c.Storage.AllowInsecurePublicURL, "/api/v1/file/public", c.PwdCipher.PrivateKey, "/api/v1")
 	if st, err := fileStore.Get(context.Background()); err != nil {
 		panic(err)
 	} else {

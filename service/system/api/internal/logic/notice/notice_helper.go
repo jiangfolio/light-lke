@@ -18,7 +18,7 @@ const (
 	maxContentRunes = 20000
 )
 
-func toNoticeInfo(row *noticemodel.SysNotice) types.NoticeInfo {
+func ToNoticeInfo(row *noticemodel.SysNotice) types.NoticeInfo {
 	publishAt := ""
 	if row.PublishAt != nil {
 		publishAt = convert.TimeToString(*row.PublishAt)
@@ -41,15 +41,15 @@ func toNoticeInfo(row *noticemodel.SysNotice) types.NoticeInfo {
 }
 
 /** 登录可读视图：不暴露操作人内部 ID。 */
-func toPublishedNoticeInfo(row *noticemodel.SysNotice) types.NoticeInfo {
-	info := toNoticeInfo(row)
+func ToPublishedNoticeInfo(row *noticemodel.SysNotice) types.NoticeInfo {
+	info := ToNoticeInfo(row)
 	info.CreatedBy = ""
 	info.UpdatedBy = ""
 	return info
 }
 
 /** 解析公告类型：1 通知 / 2 公告。 */
-func parseNoticeType(s string, def int64) (int64, error) {
+func ParseNoticeType(s string, def int64) (int64, error) {
 	if s == "" {
 		return def, nil
 	}
@@ -61,7 +61,7 @@ func parseNoticeType(s string, def int64) (int64, error) {
 }
 
 /** 解析公告状态：0 草稿 / 1 已发布。 */
-func parseNoticeStatus(s string, def int64) (int64, error) {
+func ParseNoticeStatus(s string, def int64) (int64, error) {
 	if s == "" {
 		return def, nil
 	}
@@ -73,7 +73,7 @@ func parseNoticeStatus(s string, def int64) (int64, error) {
 }
 
 /** 解析端侧：admin / portal；空串时回落 def。 */
-func parseNoticeSide(s, def string) (string, error) {
+func ParseNoticeSide(s, def string) (string, error) {
 	s = strings.TrimSpace(s)
 	if s == "" {
 		s = def
@@ -85,7 +85,7 @@ func parseNoticeSide(s, def string) (string, error) {
 }
 
 /** 发布态补齐 publish_at；退回草稿则清空。 */
-func applyPublishAt(row *noticemodel.SysNotice, now time.Time) {
+func ApplyPublishAt(row *noticemodel.SysNotice, now time.Time) {
 	if row.Status == noticemodel.StatusPublished {
 		if row.PublishAt == nil || row.PublishAt.IsZero() {
 			t := now
@@ -97,7 +97,7 @@ func applyPublishAt(row *noticemodel.SysNotice, now time.Time) {
 }
 
 /** 清洗并校验标题/正文/备注长度，避免落库报内部错误。 */
-func normalizeNoticeText(title, content, remark string, requireTitleContent bool) (string, string, string, error) {
+func NormalizeNoticeText(title, content, remark string, requireTitleContent bool) (string, string, string, error) {
 	title = strings.TrimSpace(title)
 	content = strings.TrimSpace(content)
 	remark = strings.TrimSpace(remark)
@@ -119,7 +119,7 @@ func normalizeNoticeText(title, content, remark string, requireTitleContent bool
 }
 
 /** 操作摘要截断标题，避免日志过长。 */
-func summaryTitle(title string) string {
+func SummaryTitle(title string) string {
 	title = strings.TrimSpace(title)
 	r := []rune(title)
 	if len(r) > 40 {

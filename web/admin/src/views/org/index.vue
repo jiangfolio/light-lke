@@ -6,8 +6,8 @@ import { createOrg, deleteOrg, treeOrg, updateOrg } from '@/api/system/org'
 import PageSearch from '@/components/page-search/index.vue'
 import PageTable from '@/components/page-table/index.vue'
 import { usePageReload } from '@/composables/use-page-reload'
-import { withEllipsisColumns } from '@/lib/table'
-import { toTreeSelectData } from '@/lib/format'
+import { withEllipsisColumns } from '@/lib/ui/table'
+import { toTreeSelectData } from '@/lib/ui/tree-select'
 
 defineOptions({ name: 'SystemOrg' })
 

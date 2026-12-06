@@ -6,7 +6,7 @@ import { ConfigProvider, theme } from 'antdv-next'
 import zhCN from 'antdv-next/locale/zh_CN'
 import { computed, watchEffect } from 'vue'
 
-import { mixWithWhite } from '@/lib/color'
+import { mixWithWhite } from '@/lib/ui/color'
 import { useAppConfigStore } from '@/stores/app-config'
 
 const appConfig = useAppConfigStore()

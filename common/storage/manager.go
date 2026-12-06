@@ -17,6 +17,8 @@ type Manager struct {
 	appCfg                 *appcfg.Service
 	allowInsecurePublicURL bool
 	localPublicPathPrefix  string
+	signSecret             string
+	apiPrefix              string
 
 	mu      sync.Mutex
 	current atomic.Value // storeHolder
@@ -30,11 +32,14 @@ type storeHolder struct {
 // NewManager 创建可热更新的存储管理器。
 // allowInsecurePublicURL 仅本地调试；localPublicPathPrefix 为网关可见的公开读路径
 // （如 /api/v1/file/public），空则用 LocalPublicAPIPathPrefix。
-func NewManager(appCfg *appcfg.Service, allowInsecurePublicURL bool, localPublicPathPrefix string) *Manager {
+// signSecret / apiPrefix 注入 local HMAC 预签名（复用进程密钥，如 PwdCipher）。
+func NewManager(appCfg *appcfg.Service, allowInsecurePublicURL bool, localPublicPathPrefix, signSecret, apiPrefix string) *Manager {
 	return &Manager{
 		appCfg:                 appCfg,
 		allowInsecurePublicURL: allowInsecurePublicURL,
 		localPublicPathPrefix:  strings.TrimSpace(localPublicPathPrefix),
+		signSecret:             strings.TrimSpace(signSecret),
+		apiPrefix:              strings.TrimSpace(apiPrefix),
 	}
 }
 
@@ -42,6 +47,8 @@ func NewManager(appCfg *appcfg.Service, allowInsecurePublicURL bool, localPublic
 func (m *Manager) Get(ctx context.Context) (Store, error) {
 	cfg := ResolveConfig(ctx, m.appCfg, m.allowInsecurePublicURL)
 	cfg.LocalPublicPathPrefix = m.localPublicPathPrefix
+	cfg.Local.SignSecret = m.signSecret
+	cfg.Local.APIPrefix = m.apiPrefix
 	fp := fingerprint(cfg)
 	if h, ok := m.current.Load().(storeHolder); ok && h.store != nil && h.fp == fp {
 		return h.store, nil
@@ -130,10 +137,11 @@ func ResolveConfig(ctx context.Context, appCfg *appcfg.Service, allowInsecurePub
 }
 
 func fingerprint(c Config) string {
-	return fmt.Sprintf("%s|%s|%s|%s|%t|%d|%d|%d|%t|%s|%s|%s|%s|%s|%s|%t|%d",
+	return fmt.Sprintf("%s|%s|%s|%s|%t|%d|%d|%d|%t|%s|%s|%d|%s|%s|%s|%s|%s|%t|%d",
 		c.Provider, c.AccessMode, c.PublicBaseURL, c.LocalPublicPathPrefix, c.AllowInsecurePublicURL,
 		c.ChunkSizeBytes, c.MaxObjectBytes, c.UploadExpireSeconds, c.Integrity.FullContentHash,
-		c.Local.Root, c.S3.Endpoint, c.S3.Region, c.S3.Bucket, c.S3.AccessKey, c.S3.SecretKey,
+		c.Local.Root, c.Local.APIPrefix, len(c.Local.SignSecret),
+		c.S3.Endpoint, c.S3.Region, c.S3.Bucket, c.S3.AccessKey, c.S3.SecretKey,
 		c.S3.ForcePathStyle, c.S3.PresignExpireSeconds,
 	)
 }

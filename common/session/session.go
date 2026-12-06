@@ -746,7 +746,7 @@ func (s *Store) Realm() string { return s.realm }
 // AllowWhenMustChange 强制改密时仅放行改密与登出（按路径后缀匹配，不绑死服务前缀）。
 func AllowWhenMustChange(path string) bool {
 	path = strings.TrimSpace(path)
-	return strings.HasSuffix(path, "/auth/change_password") || strings.HasSuffix(path, "/auth/logout")
+	return strings.HasSuffix(path, "/auth/password/change") || strings.HasSuffix(path, "/auth/logout")
 }
 
 // TokenID 对原始 token 做 SHA-256 hex，用作对外踢人句柄。

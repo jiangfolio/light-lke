@@ -57,7 +57,7 @@ echo "== 2. email otp login =="
 CAP="$(curl -sS "$SYS/auth/captcha")"
 CID="$(printf '%s' "$CAP" | json_get "['data']['captcha_id']")"
 CCODE="$(redis_cli GET "admin:captcha:$CID" | tr -d '\r')"
-SEND="$(curl -sS -X POST "$SYS/auth/email/send_code" -H 'Content-Type: application/json' \
+SEND="$(curl -sS -X POST "$SYS/auth/email/send/code" -H 'Content-Type: application/json' \
   -d "{\"email\":\"$EMAIL\",\"captcha_id\":\"$CID\",\"captcha_code\":\"$CCODE\",\"channel\":\"email\"}")"
 SEND_CODE="$(printf '%s' "$SEND" | code_of)"
 # 0 成功；429 表示间隔内已发过，若 Redis 仍有码可继续
@@ -81,7 +81,7 @@ redis_cli DEL "admin:otp:reset_password:email:interval:$EMAIL" >/dev/null || tru
 CAP="$(curl -sS "$SYS/auth/captcha")"
 CID="$(printf '%s' "$CAP" | json_get "['data']['captcha_id']")"
 CCODE="$(redis_cli GET "admin:captcha:$CID" | tr -d '\r')"
-FSEND="$(curl -sS -X POST "$SYS/auth/password/forgot/send_code" -H 'Content-Type: application/json' \
+FSEND="$(curl -sS -X POST "$SYS/auth/password/forgot/send/code" -H 'Content-Type: application/json' \
   -d "{\"email\":\"$EMAIL\",\"captcha_id\":\"$CID\",\"captcha_code\":\"$CCODE\",\"channel\":\"email\"}")"
 FSEND_CODE="$(printf '%s' "$FSEND" | code_of)"
 if [[ "$FSEND_CODE" != "200" && "$FSEND_CODE" != "429" ]]; then
@@ -112,7 +112,7 @@ echo "OK   unlock_with_reauth ($CODE)"
 
 echo "== 5. integrity check =="
 # 新写日志后巡检；无权限时 403 也可接受（超管应有）
-IC="$(curl -sS "${AUTH[@]}" "$SYS/audit/integrity_check?limit=50")"
+IC="$(curl -sS "${AUTH[@]}" "$SYS/audit/integrity/check?limit=50")"
 IC_CODE="$(printf '%s' "$IC" | code_of)"
 if [[ "$IC_CODE" == "200" ]]; then
   echo "OK   integrity_check"

@@ -179,7 +179,7 @@ type FilePutPartResp struct {
 }
 ```
 
-### 7. POST `/api/v1/file/upload/part_url`
+### 7. POST `/api/v1/file/upload/part/url`
 
 - **说明**：获取分片上传 URL
 - **鉴权**：公开

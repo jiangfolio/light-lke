@@ -105,7 +105,7 @@ func (l *AuditOperExportLogic) AuditOperExport(req *types.AuditOperExportReq, w 
 	uid, _ := idconvert.ParseID(sess.UserId)
 	_ = l.svcCtx.Repo.Audit.CreateOperLog(l.ctx, &auditmodel.OperLog{
 		UserId: uid, Username: sess.Username, Module: "audit", Action: "oper_export",
-		Method: "GET", Path: "/api/v1/audit/oper_export", Ip: reqmeta.ClientIP(l.ctx),
+		Method: "GET", Path: "/api/v1/audit/oper/export", Ip: reqmeta.ClientIP(l.ctx),
 		Result: "success", Message: "导出操作日志 " + convert.Int64ToString(total) + " 条",
 	})
 	return "oper_audit.csv", nil

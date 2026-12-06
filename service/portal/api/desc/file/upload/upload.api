@@ -98,7 +98,7 @@ service portal {
 	post /file/upload/init (FileUploadInitReq) returns (FileUploadInitResp)
 
 	@handler FileUploadPartUrl
-	post /file/upload/part_url (FileUploadPartUrlReq) returns (FileUploadPartUrlResp)
+	post /file/upload/part/url (FileUploadPartUrlReq) returns (FileUploadPartUrlResp)
 
 	@handler FileUploadParts
 	get /file/upload/parts (FileUploadPartsReq) returns (FileUploadPartsResp)

@@ -179,23 +179,28 @@ should_run() {
   return 1
 }
 
+# abs_api_url PATH_OR_URL — 相对路径（含 /api/v1）拼 origin；勿用 BASE 直接拼接以免重复前缀。
+abs_api_url() {
+  local u="$1" origin
+  if [[ "$u" == http://* || "$u" == https://* ]]; then
+    printf '%s' "$u"
+    return
+  fi
+  origin="$(printf '%s' "${BASE:-http://127.0.0.1:8888/api/v1}" | sed -E 's#(https?://[^/]+).*#\1#')"
+  printf '%s%s' "$origin" "$u"
+}
+
 # put_upload_part TOKEN PART_URL_JSON FILE_PATH CHUNK_SHA256 HDR_OUT
-# 兼容本地分片（需 Authorization）与 S3 预签名（仅带 data.headers）。
+# local HMAC / S3 预签名均不带 Authorization；仅使用 data.headers + Content-Length。
+# TOKEN 参数保留兼容调用方，已忽略。
 # 打印 HTTP 状态码到 stdout。
 put_upload_part() {
-  local token="$1" urlr="$2" file="$3" hash="$4" hdr_out="$5"
+  local _token="$1" urlr="$2" file="$3" hash="$4" hdr_out="$5"
   local uurl http sz
   uurl="$(printf '%s' "$urlr" | json_get "['data']['upload_url']")"
   uurl="${uurl/\/api\/system\/v1/\/api\/v1}"
   uurl="${uurl/\/api\/portal\/v1/\/api\/v1}"
-  if [[ "$uurl" != http* ]]; then
-    # 相对路径：按当前 BASE 推断本机端口
-    if [[ "${BASE:-}" == *":8890"* ]]; then
-      uurl="http://127.0.0.1:8890${uurl}"
-    else
-      uurl="http://127.0.0.1:8888${uurl}"
-    fi
-  fi
+  uurl="$(abs_api_url "$uurl")"
   local -a hdrs=()
   while IFS= read -r line; do
     [[ -n "$line" ]] && hdrs+=(-H "$line")
@@ -207,13 +212,10 @@ for k, v in h.items():
   print(f'{k}: {v}')
 ")
   sz=$(wc -c <"$file" | tr -d ' ')
-  if [[ ${#hdrs[@]} -gt 0 ]]; then
-    http=$(curl -sS -D "$hdr_out" -o /dev/null -w '%{http_code}' -X PUT "$uurl" \
-      "${hdrs[@]}" -H "Content-Length: $sz" --data-binary @"$file")
-  else
-    http=$(curl -sS -D "$hdr_out" -o /dev/null -w '%{http_code}' -X PUT "$uurl" \
-      -H "Authorization: $token" -H "Content-Type: application/octet-stream" \
-      -H "X-Chunk-SHA256: $hash" -H "Content-Length: $sz" --data-binary @"$file")
+  if [[ ${#hdrs[@]} -eq 0 ]]; then
+    hdrs+=(-H "Content-Type: application/octet-stream" -H "X-Chunk-SHA256: $hash")
   fi
+  http=$(curl -sS -D "$hdr_out" -o /dev/null -w '%{http_code}' -X PUT "$uurl" \
+    "${hdrs[@]}" -H "Content-Length: $sz" --data-binary @"$file")
   printf '%s' "$http"
 }

@@ -1,6 +1,6 @@
 import type { Router } from 'vue-router'
 
-import { getToken } from '@/lib/auth-token'
+import { getToken } from '@/lib/auth/token'
 import { useUserStore } from '@/stores/user'
 
 /**

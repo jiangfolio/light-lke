@@ -2,7 +2,7 @@ import { Modal } from 'antdv-next'
 import { createVNode, ref } from 'vue'
 
 import { fetchPublicKey, reauth } from '@/api/system/auth'
-import { encryptPassword } from '@/lib/crypto/sm2'
+import { encryptPassword } from '@/lib/auth/sm2'
 
 /**
  * 敏感操作前弹出密码确认，返回可写入请求头的 X-Reauth-Ticket。

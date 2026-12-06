@@ -114,7 +114,7 @@ type LoginUser struct {
 
 无业务 `data`（成功时包络中可无 `data` 字段）。
 
-### 4. GET `/api/v1/auth/public_key`
+### 4. GET `/api/v1/auth/public/key`
 
 - **说明**：认证-获取国密公钥
 - **鉴权**：公开
@@ -179,7 +179,7 @@ type BindEmailConfirmReq struct {
 
 无业务 `data`（成功时包络中可无 `data` 字段）。
 
-### 7. POST `/api/v1/auth/email/bind/send_code`
+### 7. POST `/api/v1/auth/email/bind/send/code`
 
 - **说明**：绑定邮箱-发送验证码
 - **鉴权**：Auth + OperLog
@@ -201,7 +201,7 @@ type BindEmailSendReq struct {
 
 无业务 `data`（成功时包络中可无 `data` 字段）。
 
-### 8. POST `/api/v1/auth/email/send_code`
+### 8. POST `/api/v1/auth/email/send/code`
 
 - **说明**：发送邮箱登录验证码
 - **鉴权**：公开
@@ -225,7 +225,7 @@ type SendEmailCodeReq struct {
 
 ## 认证 / 密码
 
-### 9. POST `/api/v1/auth/change_password`
+### 9. POST `/api/v1/auth/password/change`
 
 - **说明**：修改密码
 - **鉴权**：Auth + OperLog
@@ -265,7 +265,7 @@ type ForgotResetReq struct {
 
 无业务 `data`（成功时包络中可无 `data` 字段）。
 
-### 11. POST `/api/v1/auth/password/forgot/send_code`
+### 11. POST `/api/v1/auth/password/forgot/send/code`
 
 - **说明**：忘记密码-发送验证码
 - **鉴权**：公开
@@ -673,7 +673,7 @@ type UserAvatarUpdateReq struct {
 
 ## 用户 / 角色绑定
 
-### 26. POST `/api/v1/user/bind_roles`
+### 26. POST `/api/v1/user/role/bind`
 
 - **说明**：用户-绑定角色
 - **鉴权**：Auth + OperLog
@@ -693,7 +693,7 @@ type UserBindRolesReq struct {
 
 无业务 `data`（成功时包络中可无 `data` 字段）。
 
-### 27. POST `/api/v1/user/unbind_roles`
+### 27. POST `/api/v1/user/role/unbind`
 
 - **说明**：用户-解绑角色
 - **鉴权**：Auth + OperLog
@@ -789,7 +789,7 @@ type ProfileUpdateReq struct {
 
 ## 角色
 
-### 31. POST `/api/v1/role/bind_resources`
+### 31. POST `/api/v1/role/resource/bind`
 
 - **说明**：角色-绑定资源
 - **鉴权**：Auth + OperLog
@@ -935,7 +935,7 @@ type RoleItem struct {
 }
 ```
 
-### 36. POST `/api/v1/role/unbind_resources`
+### 36. POST `/api/v1/role/resource/unbind`
 
 - **说明**：角色-解绑资源
 - **鉴权**：Auth + OperLog
@@ -1239,7 +1239,7 @@ type ResourceUpdateReq struct {
 
 ## 审计
 
-### 45. GET `/api/v1/audit/integrity_check`
+### 45. GET `/api/v1/audit/integrity/check`
 
 - **说明**：审计-审计完整性巡检
 - **鉴权**：Auth + OperLog
@@ -1266,7 +1266,7 @@ type AuditIntegrityCheckResp struct {
 }
 ```
 
-### 46. GET `/api/v1/audit/login_export`
+### 46. GET `/api/v1/audit/login/export`
 
 - **说明**：审计-登录日志导出
 - **鉴权**：Auth + OperLog
@@ -1289,7 +1289,7 @@ type AuditLoginExportReq struct {
 
 见上方「响应形态」；无 JSON `data` 结构（错误时可能返回 JSON 包络）。
 
-### 47. GET `/api/v1/audit/login_page`
+### 47. GET `/api/v1/audit/login/page`
 
 - **说明**：审计-登录日志分页
 - **鉴权**：Auth + OperLog
@@ -1318,7 +1318,7 @@ type AuditLoginPageResp struct {
 }
 ```
 
-### 48. GET `/api/v1/audit/oper_export`
+### 48. GET `/api/v1/audit/oper/export`
 
 - **说明**：审计-操作日志导出
 - **鉴权**：Auth + OperLog
@@ -1342,7 +1342,7 @@ type AuditOperExportReq struct {
 
 见上方「响应形态」；无 JSON `data` 结构（错误时可能返回 JSON 包络）。
 
-### 49. GET `/api/v1/audit/oper_page`
+### 49. GET `/api/v1/audit/oper/page`
 
 - **说明**：审计-操作日志分页
 - **鉴权**：Auth + OperLog
@@ -1374,7 +1374,7 @@ type AuditOperPageResp struct {
 
 ## 审计 / 我的日志
 
-### 50. GET `/api/v1/audit/my_login_page`
+### 50. GET `/api/v1/audit/my/login/page`
 
 - **说明**：审计-我的登录日志
 - **鉴权**：Auth + OperLog
@@ -1402,7 +1402,7 @@ type AuditLoginPageResp struct {
 }
 ```
 
-### 51. GET `/api/v1/audit/my_oper_page`
+### 51. GET `/api/v1/audit/my/oper/page`
 
 - **说明**：审计-我的操作日志
 - **鉴权**：Auth + OperLog
@@ -1615,7 +1615,7 @@ type ConfigUpdateReq struct {
 
 ## 字典
 
-### 58. GET `/api/v1/dict/by_code`
+### 58. GET `/api/v1/dict/by/code`
 
 - **说明**：字典-按编码查询
 - **鉴权**：Auth + OperLog
@@ -2072,7 +2072,7 @@ type NoticeInfo struct {
 }
 ```
 
-### 73. GET `/api/v1/notice/published_detail`
+### 73. GET `/api/v1/notice/published/detail`
 
 - **说明**：公告-已发布公告详情
 - **鉴权**：Auth + OperLog
@@ -2107,7 +2107,7 @@ type NoticeInfo struct {
 }
 ```
 
-### 74. GET `/api/v1/notice/published_page`
+### 74. GET `/api/v1/notice/published/page`
 
 - **说明**：公告-已发布公告分页
 - **鉴权**：Auth + OperLog
@@ -2314,7 +2314,7 @@ type FileKeyReq struct {
 
 见上方「响应形态」；无 JSON `data` 结构（错误时可能返回 JSON 包络）。
 
-### 80. GET `/api/v1/file/download_url`
+### 80. GET `/api/v1/file/download/url`
 
 - **说明**：文件-获取下载 URL
 - **鉴权**：Auth + OperLog
@@ -2473,7 +2473,7 @@ type FilePutPartResp struct {
 }
 ```
 
-### 86. POST `/api/v1/file/upload/part_url`
+### 86. POST `/api/v1/file/upload/part/url`
 
 - **说明**：获取分片上传 URL
 - **鉴权**：Auth + OperLog

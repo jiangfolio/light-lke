@@ -1,7 +1,7 @@
 import { computed, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
-import { mixWithWhite } from '@/lib/color'
+import { mixWithWhite } from '@/lib/ui/color'
 import { useAppConfigStore } from '@/stores/app-config'
 import { useTabsStore } from '@/stores/tabs'
 

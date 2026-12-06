@@ -49,9 +49,9 @@ type AuditOperExportReq {
 )
 service system {
 	@handler AuditOperPage
-	get /audit/oper_page (AuditOperPageReq) returns (AuditOperPageResp)
+	get /audit/oper/page (AuditOperPageReq) returns (AuditOperPageResp)
 
 	// CSV 导出：handler 内写 text/csv 流，勿改回 OkJson 包络
 	@handler AuditOperExport
-	get /audit/oper_export (AuditOperExportReq)
+	get /audit/oper/export (AuditOperExportReq)
 }

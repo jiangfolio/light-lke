@@ -1,0 +1,42 @@
+syntax = "v1"
+
+// DictInfo 字典行（类型与项字段相同，靠 parent_id 区分）。
+type DictInfo {
+	Id        string `json:"id"`
+	ParentId  string `json:"parent_id"`
+	DictCode  string `json:"dict_code"`
+	Label     string `json:"label"`
+	Value     string `json:"value"`
+	Sort      string `json:"sort"`
+	Status    string `json:"status"`
+	Remark    string `json:"remark"`
+	CreatedBy string `json:"created_by"`
+	UpdatedBy string `json:"updated_by"`
+	CreatedAt string `json:"created_at"`
+	UpdatedAt string `json:"updated_at"`
+}
+
+type DictByCodeReq {
+	DictCode string `form:"dict_code"`
+}
+
+type DictByCodeItem {
+	Label string `json:"label"`
+	Value string `json:"value"`
+	Sort  string `json:"sort"`
+}
+
+type DictByCodeResp {
+	Items []DictByCodeItem `json:"items"`
+}
+
+@server (
+	prefix:     /api/v1
+	group:      dict/code
+	middleware: Auth,OperLog
+	authType:   Bearer
+)
+service system {
+	@handler DictByCode
+	get /dict/by/code (DictByCodeReq) returns (DictByCodeResp)
+}

@@ -22,7 +22,7 @@ import {
   USERNAME_MAX_LEN,
   validateNewPassword,
   validateUsername,
-} from '@/lib/auth-policy'
+} from '@/lib/auth/policy'
 import {
   STATUS_DISABLED,
   STATUS_ENABLED,
@@ -30,8 +30,8 @@ import {
   statusOptions,
   statusTagColor,
 } from '@/lib/constants/status'
-import { encryptPassword } from '@/lib/crypto/sm2'
-import { withEllipsisColumns } from '@/lib/table'
+import { encryptPassword } from '@/lib/auth/sm2'
+import { withEllipsisColumns } from '@/lib/ui/table'
 
 defineOptions({ name: 'BizUser' })
 

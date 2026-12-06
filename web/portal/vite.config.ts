@@ -48,11 +48,6 @@ export default defineConfig(({ mode }) => {
       alias: {
         '@': fileURLToPath(new URL('./src', import.meta.url)),
       },
-      // 与 @light/shared 共用同一份，避免重复打包
-      dedupe: ['axios', 'sm-crypto'],
-    },
-    optimizeDeps: {
-      exclude: ['@light/shared'],
     },
     server: {
       fs: {

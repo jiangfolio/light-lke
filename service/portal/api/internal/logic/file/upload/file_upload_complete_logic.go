@@ -2,7 +2,6 @@ package upload
 
 import (
 	"context"
-	"strings"
 	"time"
 
 	"github.com/jiangbyte/light-gozero/common/authctx"
@@ -77,9 +76,10 @@ func (l *FileUploadCompleteLogic) FileUploadComplete(req *types.FileUploadComple
 		return nil, storage.MapError(err)
 	}
 
-	accessMode := storage.AccessPrivate
-	if strings.EqualFold(sess.BizType, "avatar") {
-		accessMode = storage.AccessPublic
+	// 行级 access_mode 对齐 Store；/file/public 仍仅放行 avatar
+	accessMode := store.AccessMode()
+	if accessMode != storage.AccessPublic {
+		accessMode = storage.AccessPrivate
 	}
 	row := &bizfile.BizFile{
 		ObjectKey: sess.ObjectKey, OriginalName: sess.OriginalName, ContentType: sess.ContentType,

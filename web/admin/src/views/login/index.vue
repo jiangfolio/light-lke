@@ -13,8 +13,8 @@ import {
   validateLoginPassword,
   validateOtpCode,
   validateUsername,
-} from '@/lib/auth-policy'
-import { getRememberUsername, setRememberUsername } from '@/lib/auth-token'
+} from '@/lib/auth/policy'
+import { getRememberUsername, setRememberUsername } from '@/lib/auth/token'
 import { useUserStore } from '@/stores/user'
 
 const router = useRouter()

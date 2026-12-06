@@ -98,7 +98,7 @@ RC="$(curl -sS -X POST "${AUTH[@]}" "$BASE/role/create" \
 assert_ok scope_role_create "$RC"
 SCOPE_RID="$(printf '%s' "$RC" | json_get "['data']['id']")"
 refresh_reauth scope_bind
-assert_ok scope_role_bind "$(curl -sS -X POST "${AUTH_R[@]}" "$BASE/role/bind_resources" \
+assert_ok scope_role_bind "$(curl -sS -X POST "${AUTH_R[@]}" "$BASE/role/resource/bind" \
   -d "{\"role_id\":\"$SCOPE_RID\",\"resource_ids\":[\"$ROLE_CREATE_RID\",\"$ROLE_UPDATE_RID\",\"$ROLE_PAGE_RID\",\"$USER_PAGE_RID\",\"$FILE_PAGE_RID\",\"$FILE_DETAIL_RID\",\"$ORG_UPDATE_RID\",\"$SESS_PAGE_RID\",\"$CFG_DETAIL_RID\"]}")"
 UC="$(curl -sS -X POST "${AUTH[@]}" "$BASE/user/create" \
   -d "{\"org_id\":\"$ORG_ID\",\"username\":\"$SCOPE_USER\",\"password\":\"$(enc "$SCOPE_PASS")\",\"nickname\":\"范围测\",\"status\":\"1\"}")"
@@ -106,7 +106,7 @@ assert_ok scope_user_create "$UC"
 SCOPE_UID="$(printf '%s' "$UC" | json_get "['data']['id']")"
 mysql_cli -e "USE light_gozero; UPDATE sys_user SET must_change_password=0, fail_count=0, locked_until=NULL WHERE id=$SCOPE_UID"
 refresh_reauth scope_user_bind
-assert_ok scope_user_bind "$(curl -sS -X POST "${AUTH_R[@]}" "$BASE/user/bind_roles" \
+assert_ok scope_user_bind "$(curl -sS -X POST "${AUTH_R[@]}" "$BASE/user/role/bind" \
   -d "{\"user_id\":\"$SCOPE_UID\",\"role_ids\":[\"$SCOPE_RID\"]}")"
 clear_rbac_cache
 clear_admin_rl
@@ -144,7 +144,7 @@ ORC="$(curl -sS -X POST "${AUTH[@]}" "$BASE/role/create" \
 assert_ok ops_role_create "$ORC"
 OPS_RID="$(printf '%s' "$ORC" | json_get "['data']['id']")"
 refresh_reauth ops_bind
-assert_ok ops_role_bind "$(curl -sS -X POST "${AUTH_R[@]}" "$BASE/role/bind_resources" \
+assert_ok ops_role_bind "$(curl -sS -X POST "${AUTH_R[@]}" "$BASE/role/resource/bind" \
   -d "{\"role_id\":\"$OPS_RID\",\"resource_ids\":[\"$USER_PAGE_RID\",\"$USER_UNBIND_RID\",\"$USER_DELETE_RID\"]}")"
 OUC="$(curl -sS -X POST "${AUTH[@]}" "$BASE/user/create" \
   -d "{\"org_id\":\"$ORG_ID\",\"username\":\"$OPS_USER\",\"password\":\"$(enc "$OPS_PASS")\",\"nickname\":\"运维\",\"status\":\"1\"}")"
@@ -152,7 +152,7 @@ assert_ok ops_user_create "$OUC"
 OPS_UID="$(printf '%s' "$OUC" | json_get "['data']['id']")"
 mysql_cli -e "USE light_gozero; UPDATE sys_user SET must_change_password=0 WHERE id=$OPS_UID"
 refresh_reauth ops_user_bind
-assert_ok ops_user_bind "$(curl -sS -X POST "${AUTH_R[@]}" "$BASE/user/bind_roles" \
+assert_ok ops_user_bind "$(curl -sS -X POST "${AUTH_R[@]}" "$BASE/user/role/bind" \
   -d "{\"user_id\":\"$OPS_UID\",\"role_ids\":[\"$OPS_RID\"]}")"
 clear_rbac_cache
 clear_admin_rl
@@ -166,7 +166,7 @@ ORB="$(curl -sS -X POST "${OAUTH[@]}" "$BASE/auth/reauth" -d "{\"password\":\"$(
 assert_ok ops_reauth "$ORB"
 OPS_TKT="$(printf '%s' "$ORB" | json_get "['data']['reauth_ticket']")"
 expect_code protect_unbind_deny 403 "$(curl -sS -X POST -H "Authorization: $OPS_TOK" -H "X-Reauth-Ticket: $OPS_TKT" -H 'Content-Type: application/json' \
-  "$BASE/user/unbind_roles" -d "{\"user_id\":\"$ME\",\"role_ids\":[\"$SUPER_ROLE_ID\"]}")"
+  "$BASE/user/role/unbind" -d "{\"user_id\":\"$ME\",\"role_ids\":[\"$SUPER_ROLE_ID\"]}")"
 ORB2="$(curl -sS -X POST "${OAUTH[@]}" "$BASE/auth/reauth" -d "{\"password\":\"$(enc "$OPS_PASS")\"}")"
 assert_ok ops_reauth2 "$ORB2"
 OPS_TKT2="$(printf '%s' "$ORB2" | json_get "['data']['reauth_ticket']")"
@@ -199,7 +199,7 @@ OKEY="$(printf '%s' "$INIT" | json_get "['data']['object_key']")"
 printf 'sec-scope' >"$WORKDIR/p.bin"
 SZ=$(wc -c <"$WORKDIR/p.bin" | tr -d ' ')
 HASH=$(sha256sum "$WORKDIR/p.bin" | awk '{print $1}')
-URLR="$(curl -sS -X POST "${AUTH[@]}" "$BASE/file/upload/part_url" \
+URLR="$(curl -sS -X POST "${AUTH[@]}" "$BASE/file/upload/part/url" \
   -d "{\"object_key\":\"$OKEY\",\"upload_id\":\"$UPID\",\"part_number\":\"1\",\"size\":\"$SZ\",\"chunk_sha256\":\"$HASH\"}")"
 assert_ok file_scope_part_url "$URLR"
 HTTP="$(put_upload_part "$TOKEN" "$URLR" "$WORKDIR/p.bin" "$HASH" "$WORKDIR/h.txt")"
@@ -244,7 +244,7 @@ if [[ -n "$HOLDER_ORG" && "$HOLDER_ORG" != "0" ]]; then
   HU_UID="$(printf '%s' "$HU" | json_get "['data']['id']")"
   mysql_cli -e "USE light_gozero; UPDATE sys_user SET must_change_password=0 WHERE id=$HU_UID"
   refresh_reauth holder_bind
-  assert_ok holder_bind "$(curl -sS -X POST "${AUTH_R[@]}" "$BASE/user/bind_roles" \
+  assert_ok holder_bind "$(curl -sS -X POST "${AUTH_R[@]}" "$BASE/user/role/bind" \
     -d "{\"user_id\":\"$HU_UID\",\"role_ids\":[\"$HR_RID\"]}")"
   # 禁用后再由 Self 启用：外组织持有人触发范围校验 → 403
   mysql_cli -e "USE light_gozero; UPDATE sys_role SET status=0 WHERE id=$HR_RID"
@@ -269,7 +269,7 @@ R_KEY="$(printf '%s' "$INIT2" | json_get "['data']['object_key']")"
 printf 'race-payload' >"$WORKDIR/r.bin"
 RSZ=$(wc -c <"$WORKDIR/r.bin" | tr -d ' ')
 RHASH=$(sha256sum "$WORKDIR/r.bin" | awk '{print $1}')
-RURLR="$(curl -sS -X POST "${AUTH[@]}" "$BASE/file/upload/part_url" \
+RURLR="$(curl -sS -X POST "${AUTH[@]}" "$BASE/file/upload/part/url" \
   -d "{\"object_key\":\"$R_KEY\",\"upload_id\":\"$R_UP\",\"part_number\":\"1\",\"size\":\"$RSZ\",\"chunk_sha256\":\"$RHASH\"}")"
 assert_ok race_part_url "$RURLR"
 RHTTP="$(put_upload_part "$TOKEN" "$RURLR" "$WORKDIR/r.bin" "$RHASH" "$WORKDIR/rh.txt")"
@@ -456,7 +456,7 @@ assert_ok portal_me "$(curl -sS "${PAUTH[@]}" "$POR/profile/me")"
 
 # change_password roundtrip
 PNEW='Portal@654321'
-assert_ok portal_change_pwd "$(curl -sS -X POST "${PAUTH[@]}" "$POR/auth/change_password" \
+assert_ok portal_change_pwd "$(curl -sS -X POST "${PAUTH[@]}" "$POR/auth/password/change" \
   -d "{\"old_password\":\"$(enc "$PPASS")\",\"new_password\":\"$(enc "$PNEW")\"}")"
 expect_code portal_old_tok 401 "$(curl -sS "${PAUTH[@]}" "$POR/profile/me")"
 clear_portal_rl
@@ -471,17 +471,17 @@ PAUTH=(-H "Authorization: $PTOK" -H 'Content-Type: application/json')
 
 # forgot/email 缺参；未知邮箱带验证码统一成功
 expect_code portal_forgot_empty 400 "$(curl -sS -X POST -H 'Content-Type: application/json' \
-  "$POR/auth/password/forgot/send_code" -d '{}')"
+  "$POR/auth/password/forgot/send/code" -d '{}')"
 FCAP="$(curl -sS "$POR/auth/captcha")"
 FCID="$(printf '%s' "$FCAP" | json_get "['data']['captcha_id']")"
 FCCODE="$(redis_cli GET "portal:captcha:$FCID" | tr -d '\r')"
 assert_ok portal_forgot_unknown "$(curl -sS -X POST -H 'Content-Type: application/json' \
-  "$POR/auth/password/forgot/send_code" \
+  "$POR/auth/password/forgot/send/code" \
   -d "{\"email\":\"nobody_${TS}@example.invalid\",\"captcha_id\":\"$FCID\",\"captcha_code\":\"$FCCODE\"}")"
 expect_code portal_email_send_empty 400 "$(curl -sS -X POST -H 'Content-Type: application/json' \
-  "$POR/auth/email/send_code" -d '{}')"
+  "$POR/auth/email/send/code" -d '{}')"
 expect_code portal_bind_send_401 401 "$(curl -sS -X POST -H 'Content-Type: application/json' \
-  "$POR/auth/email/bind/send_code" -d '{"email":"a@b.com"}')"
+  "$POR/auth/email/bind/send/code" -d '{"email":"a@b.com"}')"
 
 # 上传竞态
 PINIT="$(curl -sS -X POST "${PAUTH[@]}" "$POR/file/upload/init" -d '{"original_name":"p-race.txt","content_type":"text/plain"}')"
@@ -491,7 +491,7 @@ P_KEY="$(printf '%s' "$PINIT" | json_get "['data']['object_key']")"
 printf 'portal-race' >"$WORKDIR/pr.bin"
 PSZ=$(wc -c <"$WORKDIR/pr.bin" | tr -d ' ')
 PHASH=$(sha256sum "$WORKDIR/pr.bin" | awk '{print $1}')
-PURLR="$(curl -sS -X POST "${PAUTH[@]}" "$POR/file/upload/part_url" \
+PURLR="$(curl -sS -X POST "${PAUTH[@]}" "$POR/file/upload/part/url" \
   -d "{\"object_key\":\"$P_KEY\",\"upload_id\":\"$P_UP\",\"part_number\":\"1\",\"size\":\"$PSZ\",\"chunk_sha256\":\"$PHASH\"}")"
 assert_ok portal_race_part_url "$PURLR"
 BASE_SAVE="$BASE"

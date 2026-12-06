@@ -2,14 +2,14 @@
 /**
  * 个人中心-基本资料：昵称走 profile/update；头像走独立 avatar/update。
  */
-import { statusLabel } from '@light/shared/constants/status'
-import { uploadMultipartFile } from '@light/shared/file-upload'
+import { statusLabel } from '@/lib/constants/status'
+import { uploadMultipartFile } from '@/lib/file/upload'
 import { message } from 'antdv-next'
 import { computed, nextTick, onMounted, reactive, ref } from 'vue'
 
 import { fetchMe, profileAvatarUrl, updateProfile, updateProfileAvatar } from '@/api/profile'
 import AvatarCropper from '@/components/avatar-cropper/index.vue'
-import { getToken, setUserInfo } from '@/lib/auth-token'
+import { setUserInfo } from '@/lib/auth/token'
 import { http } from '@/lib/http'
 import { useUserStore } from '@/stores/user'
 
@@ -97,7 +97,6 @@ async function onCropConfirm(blob: Blob) {
       contentType: 'image/jpeg',
       bizType: 'avatar',
       bizId: uid,
-      authToken: getToken() || undefined,
     })
     await updateProfileAvatar(done.object_key)
     avatarKey.value = done.object_key

@@ -26,8 +26,8 @@ STREAM = {
     ("get", "/api/v1/file/public"): "application/octet-stream",
     ("get", "/api/v1/user/avatar"): "application/octet-stream",
     ("get", "/api/v1/profile/avatar"): "application/octet-stream",
-    ("get", "/api/v1/audit/login_export"): "text/csv",
-    ("get", "/api/v1/audit/oper_export"): "text/csv",
+    ("get", "/api/v1/audit/login/export"): "text/csv",
+    ("get", "/api/v1/audit/oper/export"): "text/csv",
 }
 
 ENVELOPE_NOTE = (

@@ -16,7 +16,7 @@ export function getFileUploadPartUrl(data: {
   size?: string
   chunk_sha256?: string
 }) {
-  return http.post('/api/v1/file/upload/part_url', data) as Promise<any>
+  return http.post('/api/v1/file/upload/part/url', data) as Promise<any>
 }
 
 export function completeFileUpload(data: {

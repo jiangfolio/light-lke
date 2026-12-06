@@ -12,8 +12,8 @@ import (
 	"github.com/jiangbyte/light-gozero/service/system/api/internal/types"
 )
 
-// assertGrantOrgsExist 校验指定部门均存在，避免写入幽灵组织。
-func assertGrantOrgsExist(ctx context.Context, svcCtx *svc.ServiceContext, orgIds []string) error {
+// AssertGrantOrgsExist 校验指定部门均存在，避免写入幽灵组织。
+func AssertGrantOrgsExist(ctx context.Context, svcCtx *svc.ServiceContext, orgIds []string) error {
 	ids, err := idconvert.ParseIDs(orgIds)
 	if err != nil {
 		return errorx.New(400, "组织 id 格式错误")
@@ -32,7 +32,7 @@ func assertGrantOrgsExist(ctx context.Context, svcCtx *svc.ServiceContext, orgId
 	return nil
 }
 
-func parseDataScope(raw string, def int64) (int64, error) {
+func ParseDataScope(raw string, def int64) (int64, error) {
 	if raw == "" {
 		return def, nil
 	}
@@ -49,7 +49,7 @@ func parseDataScope(raw string, def int64) (int64, error) {
 	}
 }
 
-func toRoleItem(role *rolemodel.SysRole, orgIds, resourceIds []uint64) *types.RoleItem {
+func ToRoleItem(role *rolemodel.SysRole, orgIds, resourceIds []uint64) *types.RoleItem {
 	if orgIds == nil {
 		orgIds = []uint64{}
 	}
@@ -62,7 +62,7 @@ func toRoleItem(role *rolemodel.SysRole, orgIds, resourceIds []uint64) *types.Ro
 	}
 }
 
-func buildRoleOrgRows(roleId, op uint64, orgIds []string) ([]rolemodel.RelRoleOrg, error) {
+func BuildRoleOrgRows(roleId, op uint64, orgIds []string) ([]rolemodel.RelRoleOrg, error) {
 	orgIdInts, err := idconvert.ParseIDs(orgIds)
 	if err != nil {
 		return nil, errorx.New(400, "组织 id 格式错误")

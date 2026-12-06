@@ -133,7 +133,7 @@ BRT="$(curl -sS -X POST "${AUTH[@]}" "$SYS/auth/reauth" -d "{\"password\":\"$(en
 assert_ok reauth_bind "$BRT"
 BTKT2="$(printf '%s' "$BRT" | json_get "['data']['reauth_ticket']")"
 assert_ok role_bind "$(curl -sS -X POST -H "Authorization: $ATOK" -H "X-Reauth-Ticket: $BTKT2" -H 'Content-Type: application/json' \
-  "$SYS/role/bind_resources" -d "{\"role_id\":\"$RID\",\"resource_ids\":[\"54\"]}")"
+  "$SYS/role/resource/bind" -d "{\"role_id\":\"$RID\",\"resource_ids\":[\"54\"]}")"
 mysql_cli -e "USE light_gozero;
 INSERT INTO sys_user (username,nickname,password_hash,org_id,status,fail_count,must_change_password,password_changed_at,created_by,updated_by)
 SELECT 'mlps_rbac','权测','\$2a\$10\$h82iSyCZiOwJV9EbIq5awOd3zdB6WGMR8MHfgtzQoBTIpxymvz6zK',1,1,0,0,NOW(3),0,0
@@ -149,10 +149,10 @@ RBAC_LOGIN="$(login_sys mlps_rbac "$PASS")"
 assert_ok rbac_user_login "$RBAC_LOGIN"
 RTOK="$(printf '%s' "$RBAC_LOGIN" | json_get "['data']['token']")"
 # 有权限时应能 login_page
-expect_code rbac_before 200 "$(curl -sS -H "Authorization: $RTOK" "$SYS/audit/login_page?page=1&page_size=1")"
+expect_code rbac_before 200 "$(curl -sS -H "Authorization: $RTOK" "$SYS/audit/login/page?page=1&page_size=1")"
 # 停用角色
 assert_ok role_disable "$(curl -sS -X POST "${AUTH[@]}" "$SYS/role/update" -d "{\"id\":\"$RID\",\"status\":\"0\"}")"
-expect_code rbac_after 403 "$(curl -sS -H "Authorization: $RTOK" "$SYS/audit/login_page?page=1&page_size=1")"
+expect_code rbac_after 403 "$(curl -sS -H "Authorization: $RTOK" "$SYS/audit/login/page?page=1&page_size=1")"
 echo "OK   disabled_role_no_perm"
 
 echo "== 4. idle timeout =="
@@ -205,7 +205,7 @@ assert_ok reauth_export "$ERT"
 ETKT="$(printf '%s' "$ERT" | json_get "['data']['reauth_ticket']")"
 EXP="$(curl -sS -o /tmp/mlps_login.csv -w '%{http_code}' \
   -H "Authorization: $ATOK2" -H "X-Reauth-Ticket: $ETKT" \
-  "$SYS/audit/login_export?created_from=${FROM_Q}&created_to=${TO_Q}")"
+  "$SYS/audit/login/export?created_from=${FROM_Q}&created_to=${TO_Q}")"
 if [[ "$EXP" != "200" ]]; then
   echo "FAIL login_export http=$EXP body=$(head -c 400 /tmp/mlps_login.csv)" >&2
   exit 1
@@ -220,7 +220,7 @@ MRT="$(curl -sS -X POST -H "Authorization: $ATOK2" -H 'Content-Type: application
   "$SYS/auth/reauth" -d "{\"password\":\"$(enc "$PASS")\"}")"
 assert_ok reauth_export_missing "$MRT"
 MTKT="$(printf '%s' "$MRT" | json_get "['data']['reauth_ticket']")"
-expect_code export_missing 400 "$(curl -sS -H "Authorization: $ATOK2" -H "X-Reauth-Ticket: $MTKT" "$SYS/audit/login_export")"
+expect_code export_missing 400 "$(curl -sS -H "Authorization: $ATOK2" -H "X-Reauth-Ticket: $MTKT" "$SYS/audit/login/export")"
 
 echo "== 6. portal login + register rate limit =="
 PCAP="$(curl -sS "$PORTAL/auth/captcha")"

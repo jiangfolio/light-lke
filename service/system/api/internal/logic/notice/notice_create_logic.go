@@ -32,7 +32,7 @@ func (l *NoticeCreateLogic) NoticeCreate(req *types.NoticeCreateReq) (resp *type
 	if err := l.svcCtx.RbacGuard.Require(l.ctx, authctx.UserId(l.ctx), perm.SystemNoticeCreate); err != nil {
 		return nil, err
 	}
-	title, content, remark, err := normalizeNoticeText(req.Title, req.Content, req.Remark, true)
+	title, content, remark, err := NormalizeNoticeText(req.Title, req.Content, req.Remark, true)
 	if err != nil {
 		return nil, err
 	}
@@ -40,11 +40,11 @@ func (l *NoticeCreateLogic) NoticeCreate(req *types.NoticeCreateReq) (resp *type
 	if strings.TrimSpace(req.Type) == "" {
 		return nil, errorx.New(400, "类型不能为空")
 	}
-	typ, err := parseNoticeType(req.Type, 0)
+	typ, err := ParseNoticeType(req.Type, 0)
 	if err != nil {
 		return nil, err
 	}
-	side, err := parseNoticeSide(req.Side, "")
+	side, err := ParseNoticeSide(req.Side, "")
 	if err != nil {
 		return nil, err
 	}
@@ -61,6 +61,6 @@ func (l *NoticeCreateLogic) NoticeCreate(req *types.NoticeCreateReq) (resp *type
 	if err := l.svcCtx.Repo.Notice.Create(l.ctx, row); err != nil {
 		return nil, err
 	}
-	operlog.SetSummary(l.ctx, "创建通知公告「"+summaryTitle(title)+"」")
+	operlog.SetSummary(l.ctx, "创建通知公告「"+SummaryTitle(title)+"」")
 	return &types.IdResp{Id: idconvert.FormatID(row.Id)}, nil
 }

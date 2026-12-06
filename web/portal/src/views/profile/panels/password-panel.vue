@@ -14,8 +14,8 @@ import {
   formatPasswordPolicyHint,
   parseAuthPublicPolicy,
   validateNewPassword,
-} from '@/lib/auth-policy'
-import { encryptPassword } from '@/lib/crypto/sm2'
+} from '@/lib/auth/policy'
+import { encryptPassword } from '@/lib/auth/sm2'
 import { useUserStore } from '@/stores/user'
 
 const vueRouter = useRouter()

@@ -25,7 +25,7 @@
           "https"
         ],
         "summary": "FileDownload",
-        "operationId": "fileFileDownload",
+        "operationId": "file/DownloadFileDownload",
         "parameters": [
           {
             "type": "string",
@@ -53,7 +53,7 @@
           "https"
         ],
         "summary": "FileHead",
-        "operationId": "fileFileHead",
+        "operationId": "file/DownloadFileHead",
         "parameters": [
           {
             "type": "string",
@@ -96,7 +96,7 @@
           "https"
         ],
         "summary": "FilePublic",
-        "operationId": "fileFilePublic",
+        "operationId": "file/DownloadFilePublic",
         "parameters": [
           {
             "type": "string",
@@ -127,7 +127,7 @@
           "https"
         ],
         "summary": "FileUploadAbort",
-        "operationId": "fileFileUploadAbort",
+        "operationId": "file/UploadFileUploadAbort",
         "parameters": [
           {
             "name": "body",
@@ -157,7 +157,7 @@
           "https"
         ],
         "summary": "FileUploadComplete",
-        "operationId": "fileFileUploadComplete",
+        "operationId": "file/UploadFileUploadComplete",
         "parameters": [
           {
             "name": "body",
@@ -205,7 +205,7 @@
           "https"
         ],
         "summary": "FileUploadInit",
-        "operationId": "fileFileUploadInit",
+        "operationId": "file/UploadFileUploadInit",
         "parameters": [
           {
             "name": "body",
@@ -253,7 +253,7 @@
           "https"
         ],
         "summary": "FilePutPart",
-        "operationId": "fileFilePutPart",
+        "operationId": "file/UploadFilePutPart",
         "parameters": [
           {
             "type": "string",
@@ -293,7 +293,7 @@
         }
       }
     },
-    "/api/v1/file/upload/part_url": {
+    "/api/v1/file/upload/part/url": {
       "post": {
         "consumes": [
           "application/json"
@@ -305,7 +305,7 @@
           "https"
         ],
         "summary": "FileUploadPartUrl",
-        "operationId": "fileFileUploadPartUrl",
+        "operationId": "file/UploadFileUploadPartUrl",
         "parameters": [
           {
             "name": "body",
@@ -350,7 +350,7 @@
           "https"
         ],
         "summary": "FileUploadParts",
-        "operationId": "fileFileUploadParts",
+        "operationId": "file/UploadFileUploadParts",
         "parameters": [
           {
             "type": "string",
@@ -448,6 +448,9 @@
       ],
       "properties": {
         "chunk_count": {
+          "type": "string"
+        },
+        "download_url": {
           "type": "string"
         },
         "key": {
@@ -725,7 +728,7 @@
       "in": "header"
     }
   },
-  "x-date": "2026-12-06 20:06:55",
+  "x-date": "2026-12-06 22:13:16",
   "x-description": "This is a goctl generated swagger file.",
   "x-github": "https://github.com/zeromicro/go-zero",
   "x-go-zero-doc": "https://go-zero.dev/",

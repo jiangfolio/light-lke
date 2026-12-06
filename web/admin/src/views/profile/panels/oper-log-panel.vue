@@ -10,7 +10,7 @@ import { pageMyAuditOper } from '@/api/system/audit'
 import EllipsisText from '@/components/ellipsis-text/index.vue'
 import PageSearch from '@/components/page-search/index.vue'
 import PageTable from '@/components/page-table/index.vue'
-import { withEllipsisColumns } from '@/lib/table'
+import { withEllipsisColumns } from '@/lib/ui/table'
 
 const defaultQuery = {
   module: '',

@@ -11,7 +11,7 @@ import (
 )
 
 func TestAllowWhenMustChange(t *testing.T) {
-	if !AllowWhenMustChange("/api/v1/auth/change_password") {
+	if !AllowWhenMustChange("/api/v1/auth/password/change") {
 		t.Fatal("want allow change_password")
 	}
 	if !AllowWhenMustChange("/api/v1/auth/logout") {

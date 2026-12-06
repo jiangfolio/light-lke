@@ -2,7 +2,6 @@ package download
 
 import (
 	"context"
-	"net/url"
 	"time"
 
 	"github.com/jiangbyte/light-gozero/common/appcfg"
@@ -10,7 +9,6 @@ import (
 	"github.com/jiangbyte/light-gozero/common/errorx"
 	"github.com/jiangbyte/light-gozero/common/idconvert"
 	"github.com/jiangbyte/light-gozero/common/storage"
-	filelogic "github.com/jiangbyte/light-gozero/service/portal/api/internal/logic/file"
 	"github.com/jiangbyte/light-gozero/service/portal/api/internal/svc"
 	"github.com/jiangbyte/light-gozero/service/portal/api/internal/types"
 
@@ -28,7 +26,7 @@ func NewFileDownloadUrlLogic(ctx context.Context, svcCtx *svc.ServiceContext) *F
 	return &FileDownloadUrlLogic{Logger: logx.WithContext(ctx), ctx: ctx, svcCtx: svcCtx}
 }
 
-// FileDownloadUrl 仅允许下载本人上传的文件。
+// FileDownloadUrl 仅允许下载本人上传的文件：public 直链 / private 预签名。
 func (l *FileDownloadUrlLogic) FileDownloadUrl(req *types.FileDownloadUrlReq) (resp *types.FileDownloadUrlResp, err error) {
 	uid, _ := idconvert.ParseID(authctx.UserId(l.ctx))
 	id, err := idconvert.ParseID(req.Id)
@@ -57,21 +55,14 @@ func (l *FileDownloadUrlLogic) FileDownloadUrl(req *types.FileDownloadUrlReq) (r
 		}
 		return &types.FileDownloadUrlResp{DownloadUrl: u}, nil
 	}
-	if store.Capabilities().PresignGet {
-		sec := l.svcCtx.AppConfig.GetInt(l.ctx, appcfg.KeyStorageS3PresignExpireSeconds, appcfg.DefaultStorageS3PresignExpireSec)
-		expire := time.Duration(sec) * time.Second
-		u, pErr := store.PresignGet(l.ctx, row.ObjectKey, expire)
-		if pErr != nil {
-			return nil, storage.MapError(pErr)
-		}
-		return &types.FileDownloadUrlResp{
-			DownloadUrl: u,
-			ExpiresAt:   time.Now().UTC().Add(expire).Format(time.RFC3339),
-		}, nil
+	sec := l.svcCtx.AppConfig.GetInt(l.ctx, appcfg.KeyStorageS3PresignExpireSeconds, appcfg.DefaultStorageS3PresignExpireSec)
+	expire := time.Duration(sec) * time.Second
+	u, pErr := store.PresignGet(l.ctx, row.ObjectKey, expire)
+	if pErr != nil {
+		return nil, storage.MapError(pErr)
 	}
-	q := url.Values{}
-	q.Set("key", row.ObjectKey)
 	return &types.FileDownloadUrlResp{
-		DownloadUrl: filelogic.ApiV1Prefix + "/file/download?" + q.Encode(),
+		DownloadUrl: u,
+		ExpiresAt:   time.Now().UTC().Add(expire).Format(time.RFC3339),
 	}, nil
 }
