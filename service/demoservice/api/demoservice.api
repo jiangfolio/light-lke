@@ -2,9 +2,16 @@ syntax = "v1"
 
 info (
 	title:   "demoservice"
-	desc:    "placeholder demo service"
+	desc:    "扩服务示例。JSON 接口统一包络 {code,message,data}（成功 code=200，业务错误仍 HTTP 200）；文件流不走包络。"
 	author:  "charlie"
 	version: "v1"
+	schemes:  "http,https"
+	consumes: "application/json"
+	produces: "application/json"
+	useDefinitions: true
+	wrapCodeMsg:   true
+	bizCodeEnumDescription: "200-成功<br>400-请求参数无效<br>401-未登录<br>-1-系统内部错误"
+	securityDefinitionsFromJson: `{"Bearer":{"type":"apiKey","name":"Authorization","in":"header","description":"登录返回的裸 token，禁止加 Bearer 前缀"}}`
 )
 
 import (

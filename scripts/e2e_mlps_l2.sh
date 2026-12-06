@@ -30,7 +30,7 @@ expect_code() {
 
 assert_ok() {
   local name="$1" body="$2"
-  expect_code "$name" 0 "$body"
+  expect_code "$name" 200 "$body"
 }
 
 login_sys() {
@@ -79,13 +79,13 @@ done
 ALIVE=0
 for t in "${TOKENS[@]}"; do
   C="$(curl -sS -H "Authorization: $t" "$SYS/org/page?page=1&page_size=1" | code_of)"
-  if [[ "$C" == "0" ]]; then ALIVE=$((ALIVE+1)); fi
+  if [[ "$C" == "200" ]]; then ALIVE=$((ALIVE+1)); fi
 done
 if [[ "$ALIVE" -gt 2 ]]; then
   echo "FAIL concurrent: alive=$ALIVE want<=2" >&2
   exit 1
 fi
-expect_code newest_alive 0 "$(curl -sS -H "Authorization: ${TOKENS[2]}" "$SYS/org/page?page=1&page_size=1")"
+expect_code newest_alive 200 "$(curl -sS -H "Authorization: ${TOKENS[2]}" "$SYS/org/page?page=1&page_size=1")"
 echo "OK   concurrent_sessions (alive=$ALIVE)"
 
 echo "== 2. lock kills existing sessions =="
@@ -97,7 +97,7 @@ FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM sys_user WHERE username='mlps_lock');
 UPDATE sys_user SET fail_count=0, locked_until=NULL, status=1 WHERE username='mlps_lock';
 " >/dev/null
 LOCK_LOGIN="$(login_sys mlps_lock "$PASS")"
-if [[ "$(printf '%s' "$LOCK_LOGIN" | code_of)" != "0" ]]; then
+if [[ "$(printf '%s' "$LOCK_LOGIN" | code_of)" != "200" ]]; then
   echo "FAIL lock user login: $LOCK_LOGIN" >&2
   exit 1
 fi
@@ -149,7 +149,7 @@ RBAC_LOGIN="$(login_sys mlps_rbac "$PASS")"
 assert_ok rbac_user_login "$RBAC_LOGIN"
 RTOK="$(printf '%s' "$RBAC_LOGIN" | json_get "['data']['token']")"
 # 有权限时应能 login_page
-expect_code rbac_before 0 "$(curl -sS -H "Authorization: $RTOK" "$SYS/audit/login_page?page=1&page_size=1")"
+expect_code rbac_before 200 "$(curl -sS -H "Authorization: $RTOK" "$SYS/audit/login_page?page=1&page_size=1")"
 # 停用角色
 assert_ok role_disable "$(curl -sS -X POST "${AUTH[@]}" "$SYS/role/update" -d "{\"id\":\"$RID\",\"status\":\"0\"}")"
 expect_code rbac_after 403 "$(curl -sS -H "Authorization: $RTOK" "$SYS/audit/login_page?page=1&page_size=1")"

@@ -39,6 +39,7 @@ type DictTypePageResp {
 	prefix:     /api/v1
 	group:      dict/dicttype
 	middleware: Auth,OperLog
+	authType:   Bearer
 )
 service system {
 	@handler DictTypeCreate

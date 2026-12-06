@@ -24,7 +24,7 @@ assert_dict_items_shape() {
   printf '%s' "$body" | python3 -c "
 import sys, json
 d=json.load(sys.stdin)
-assert d.get('code')==0, d
+assert d.get('code')==200, d
 data=d.get('data') or {}
 assert 'items' in data and isinstance(data['items'], list), data
 items=data['items']

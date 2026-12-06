@@ -73,6 +73,7 @@ type NoticePublishedDetailReq {
 	prefix:     /api/v1
 	group:      notice
 	middleware: Auth,OperLog
+	authType:   Bearer
 )
 service system {
 	@handler NoticeCreate

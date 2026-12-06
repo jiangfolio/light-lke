@@ -59,6 +59,7 @@ type UserPageResp {
 	prefix:     /api/v1
 	group:      user
 	middleware: Auth,OperLog
+	authType:   Bearer
 )
 service system {
 	@handler UserCreate

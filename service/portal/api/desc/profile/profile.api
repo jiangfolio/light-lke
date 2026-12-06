@@ -19,6 +19,7 @@ type ProfileUpdateReq {
 	prefix:     /api/v1
 	group:      profile
 	middleware: Auth
+	authType:   Bearer
 )
 service portal {
 	@handler Me

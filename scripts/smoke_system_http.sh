@@ -38,7 +38,7 @@ assert_ok() {
     exit 1
   fi
   code="$(printf '%s' "$body" | python3 -c "import sys,json; print(json.load(sys.stdin).get('code',-999))")"
-  if [[ "$code" != "0" ]]; then
+  if [[ "$code" != "200" ]]; then
     echo "FAIL $name code=$code body=$body" >&2
     exit 1
   fi
@@ -145,7 +145,9 @@ ROLE_ID="$(curl -sS "${AUTH[@]}" "$BASE/role/page?page=1&page_size=20" | python3
 print(next((i['id'] for i in items if i.get('code')=='sys_admin'), items[1]['id'] if len(items)>1 else items[0]['id']))")"
 refresh_reauth user_bind
 assert_ok user_bind "$(curl -sS -X POST "${AUTH_R[@]}" "$BASE/user/bind_roles" -d "{\"user_id\":\"$USER_ID\",\"role_ids\":[\"$ROLE_ID\"]}")"
-assert_ok user_unbind "$(curl -sS -X POST "${AUTH[@]}" "$BASE/user/unbind_roles" -d "{\"user_id\":\"$USER_ID\",\"role_ids\":[\"$ROLE_ID\"]}")"
+# bind 已消费一次性票据；unbind 同属敏感操作，需重新二次确认
+refresh_reauth user_unbind
+assert_ok user_unbind "$(curl -sS -X POST "${AUTH_R[@]}" "$BASE/user/unbind_roles" -d "{\"user_id\":\"$USER_ID\",\"role_ids\":[\"$ROLE_ID\"]}")"
 assert_ok user_resources "$(curl -sS "${AUTH[@]}" "$BASE/user/resources?user_id=$ME")"
 refresh_reauth user_unlock
 assert_ok user_unlock "$(curl -sS -X POST "${AUTH_R[@]}" "$BASE/user/unlock" -d "{\"id\":\"$USER_ID\"}")"
@@ -227,10 +229,16 @@ CFG_ROW="$(curl -sS "${AUTH[@]}" "$BASE/config/detail?config_key=storage.local.r
 assert_ok config_detail_storage "$CFG_ROW"
 ROOT_VAL="$(printf '%s' "$CFG_ROW" | json_get "['data']['config_value']")"
 assert_ok config_update_storage "$(curl -sS -X POST "${AUTH[@]}" "$BASE/config/update" -d "{\"items\":[{\"config_key\":\"storage.local.root\",\"config_value\":\"$ROOT_VAL\"}]}")"
-assert_ok config_security_page "$(curl -sS "${AUTH[@]}" "$BASE/config/security/page?page=1&page_size=50")"
-TTL_ROW="$(curl -sS "${AUTH[@]}" "$BASE/config/detail?config_key=auth.token_ttl_seconds")"
-assert_ok config_detail_ttl "$TTL_ROW"
-TTL_VAL="$(printf '%s' "$TTL_ROW" | json_get "['data']['config_value']")"
+# 安全项禁止走普通 config/detail；从 security/page 取 TTL 原值再幂等更新
+assert_biz_code config_detail_security_deny 403 "$(curl -sS "${AUTH[@]}" "$BASE/config/detail?config_key=auth.token_ttl_seconds")"
+SEC_PAGE="$(curl -sS "${AUTH[@]}" "$BASE/config/security/page?page=1&page_size=50")"
+assert_ok config_security_page "$SEC_PAGE"
+TTL_VAL="$(printf '%s' "$SEC_PAGE" | python3 -c "
+import sys,json
+items=json.load(sys.stdin)['data']['items']
+print(next(i['config_value'] for i in items if i.get('config_key')=='auth.token_ttl_seconds'))
+")"
+[[ -n "$TTL_VAL" ]] || { echo "FAIL missing auth.token_ttl_seconds in security page" >&2; exit 1; }
 refresh_reauth security_update
 assert_ok config_security_update "$(curl -sS -X POST "${AUTH_R[@]}" "$BASE/config/security/update" -d "{\"items\":[{\"config_key\":\"auth.token_ttl_seconds\",\"config_value\":\"$TTL_VAL\"}]}")"
 assert_ok audit_login "$(curl -sS "${AUTH[@]}" "$BASE/audit/login_page?page=1&page_size=10")"

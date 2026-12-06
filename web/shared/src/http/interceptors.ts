@@ -2,11 +2,11 @@ import type { AxiosInstance, AxiosResponse, InternalAxiosRequestConfig } from 'a
 
 const TOKEN_KEY = 'token'
 
-/** 与 common/response.Body 对齐 */
+/** 与 common/response.Body 对齐：三字段常驻，失败时 data 为 null */
 type ApiBody = {
   code: number
   message: string
-  data?: unknown
+  data: unknown
 }
 
 export type HttpInterceptorOptions = {
@@ -44,7 +44,7 @@ export function setupInterceptors(
       if (body == null || typeof body !== 'object' || !('code' in body)) {
         return response.data
       }
-      if (body.code === 0) {
+      if (body.code === 200) {
         return body.data
       }
       if (body.code === 401) {

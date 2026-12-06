@@ -79,3 +79,7 @@ Milvus:
   DBName: default
   Collection: portal_rag_chunks
   TopK: 5
+
+# Swagger 默认关闭；本地可设 Enabled: true 或环境变量 PORTAL_SWAGGER_ENABLED=true
+Swagger:
+  Enabled: false

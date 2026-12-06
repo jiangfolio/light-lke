@@ -45,7 +45,7 @@ expect_code() {
   echo "OK   $name ($got)"
 }
 
-assert_ok() { expect_code "$1" 0 "$2"; }
+assert_ok() { expect_code "$1" 200 "$2"; }
 
 assert_http_ok() {
   local name="$1" http_code="$2" body="$3"
@@ -81,7 +81,7 @@ assert_page_shape() {
   printf '%s' "$body" | python3 -c "
 import sys, json
 d=json.load(sys.stdin)
-assert d.get('code')==0, d
+assert d.get('code')==200, d
 data=d.get('data') or {}
 for k in ('items','page','page_size','total'):
   assert k in data, 'missing '+k
@@ -157,7 +157,7 @@ http_lim() {
   fi
 }
 
-# 对需鉴权接口：无 token → 401；受限用户 → 403（login_only=1 时受限期望 0）
+# 对需鉴权接口：无 token → 401；受限用户 → 403（login_only=1 时受限期望 200）
 check_authz() {
   local name="$1" method="$2" path="$3" body="${4:-}" login_only="${5:-0}"
   local anon lim
@@ -165,7 +165,7 @@ check_authz() {
   expect_code "${name}_401" 401 "$anon"
   lim="$(http_lim "$method" "$path" "$body")"
   if [[ "$login_only" == "1" ]]; then
-    expect_code "${name}_lim_ok" 0 "$lim"
+    expect_code "${name}_lim_ok" 200 "$lim"
   else
     expect_code "${name}_403" 403 "$lim"
   fi

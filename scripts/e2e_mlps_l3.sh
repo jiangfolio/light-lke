@@ -27,7 +27,7 @@ expect_code() {
   fi
   echo "OK   $name ($got)"
 }
-assert_ok() { expect_code "$1" 0 "$2"; }
+assert_ok() { expect_code "$1" 200 "$2"; }
 
 login_sys() {
   local u="$1" p="$2"
@@ -61,8 +61,8 @@ SEND="$(curl -sS -X POST "$SYS/auth/email/send_code" -H 'Content-Type: applicati
   -d "{\"email\":\"$EMAIL\",\"captcha_id\":\"$CID\",\"captcha_code\":\"$CCODE\",\"channel\":\"email\"}")"
 SEND_CODE="$(printf '%s' "$SEND" | code_of)"
 # 0 成功；429 表示间隔内已发过，若 Redis 仍有码可继续
-if [[ "$SEND_CODE" != "0" && "$SEND_CODE" != "429" ]]; then
-  echo "FAIL send_login_code want=0|429 got=$SEND_CODE body=$SEND" >&2
+if [[ "$SEND_CODE" != "200" && "$SEND_CODE" != "429" ]]; then
+  echo "FAIL send_login_code want=200|429 got=$SEND_CODE body=$SEND" >&2
   exit 1
 fi
 echo "OK   send_login_code ($SEND_CODE)"
@@ -84,8 +84,8 @@ CCODE="$(redis_cli GET "admin:captcha:$CID" | tr -d '\r')"
 FSEND="$(curl -sS -X POST "$SYS/auth/password/forgot/send_code" -H 'Content-Type: application/json' \
   -d "{\"email\":\"$EMAIL\",\"captcha_id\":\"$CID\",\"captcha_code\":\"$CCODE\",\"channel\":\"email\"}")"
 FSEND_CODE="$(printf '%s' "$FSEND" | code_of)"
-if [[ "$FSEND_CODE" != "0" && "$FSEND_CODE" != "429" ]]; then
-  echo "FAIL forgot_send want=0|429 got=$FSEND_CODE body=$FSEND" >&2
+if [[ "$FSEND_CODE" != "200" && "$FSEND_CODE" != "429" ]]; then
+  echo "FAIL forgot_send want=200|429 got=$FSEND_CODE body=$FSEND" >&2
   exit 1
 fi
 echo "OK   forgot_send ($FSEND_CODE)"
@@ -104,7 +104,7 @@ assert_ok unlock_reauth "$REAUTH"
 TICKET="$(printf '%s' "$REAUTH" | json_get "['data']['reauth_ticket']")"
 UNLOCK="$(curl -sS -X POST "${AUTH[@]}" -H "X-Reauth-Ticket: $TICKET" "$SYS/user/unlock" -d "{\"id\":\"$USER_ID\"}")"
 CODE="$(printf '%s' "$UNLOCK" | code_of)"
-if [[ "$CODE" != "0" && "$CODE" != "403" && "$CODE" != "404" ]]; then
+if [[ "$CODE" != "200" && "$CODE" != "403" && "$CODE" != "404" ]]; then
   echo "FAIL unlock unexpected code=$CODE body=$UNLOCK" >&2
   exit 1
 fi
@@ -114,7 +114,7 @@ echo "== 5. integrity check =="
 # 新写日志后巡检；无权限时 403 也可接受（超管应有）
 IC="$(curl -sS "${AUTH[@]}" "$SYS/audit/integrity_check?limit=50")"
 IC_CODE="$(printf '%s' "$IC" | code_of)"
-if [[ "$IC_CODE" == "0" ]]; then
+if [[ "$IC_CODE" == "200" ]]; then
   echo "OK   integrity_check"
 elif [[ "$IC_CODE" == "403" ]]; then
   echo "OK   integrity_check_forbidden_without_perm"

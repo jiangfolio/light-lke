@@ -32,6 +32,7 @@ type ShortcutUpdateReq {
 	prefix:     /api/v1
 	group:      shortcut
 	middleware: Auth,OperLog
+	authType:   Bearer
 )
 service system {
 	@doc "拉当前用户快捷入口；登录即可，结果集有上限"

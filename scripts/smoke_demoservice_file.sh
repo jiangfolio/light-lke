@@ -33,7 +33,7 @@ INIT=$(curl -fsS -X POST "$BASE/api/v1/file/upload/init" \
   -H 'Content-Type: application/json' \
   -d "{\"key\":\"$KEY\",\"content_type\":\"application/octet-stream\"}")
 echo "$INIT" | jq .
-[[ "$(echo "$INIT" | jq -r '.code')" == "0" ]] || exit 1
+[[ "$(echo "$INIT" | jq -r '.code')" == "200" ]] || exit 1
 UPLOAD_ID=$(echo "$INIT" | jq -r '.data.upload_id')
 CHUNK=$(echo "$INIT" | jq -r '.data.chunk_size')
 PROVIDER=$(echo "$INIT" | jq -r '.data.provider')
@@ -64,7 +64,7 @@ for f in "$WORKDIR"/part_*; do
     -H 'Content-Type: application/json' \
     -d "{\"key\":\"$KEY\",\"upload_id\":\"$UPLOAD_ID\",\"part_number\":\"$PART_NO\",\"size\":\"$SZ\",\"chunk_sha256\":\"$HASH\"}")
   echo "$URL_RESP" | jq 'del(.data.upload_url)'
-  [[ "$(echo "$URL_RESP" | jq -r '.code')" == "0" ]] || exit 1
+  [[ "$(echo "$URL_RESP" | jq -r '.code')" == "200" ]] || exit 1
   UPLOAD_URL=$(abs_url "$(echo "$URL_RESP" | jq -r '.data.upload_url')")
 
   # 组装 part_url 要求的额外头
@@ -98,14 +98,14 @@ done
 # 4. list + complete（两边都传 parts）
 PARTS=$(curl -fsS "$BASE/api/v1/file/upload/parts?key=${KEY_ENC}&upload_id=${UPLOAD_ID}")
 echo "$PARTS" | jq .
-[[ "$(echo "$PARTS" | jq -r '.code')" == "0" ]] || exit 1
+[[ "$(echo "$PARTS" | jq -r '.code')" == "200" ]] || exit 1
 
 DONE=$(curl -fsS -X POST "$BASE/api/v1/file/upload/complete" \
   -H 'Content-Type: application/json' \
   -d "$(jq -n --arg k "$KEY" --arg u "$UPLOAD_ID" --argjson p "$PARTS_JSON" \
     '{key:$k,upload_id:$u,parts:$p}')")
 echo "$DONE" | jq .
-[[ "$(echo "$DONE" | jq -r '.code')" == "0" ]] || exit 1
+[[ "$(echo "$DONE" | jq -r '.code')" == "200" ]] || exit 1
 
 # 5. head + 统一经应用下载
 HEAD=$(curl -fsS "$BASE/api/v1/file/head?key=${KEY_ENC}")
@@ -127,6 +127,6 @@ ABORT=$(curl -fsS -X POST "$BASE/api/v1/file/upload/abort" \
   -H 'Content-Type: application/json' \
   -d "{\"key\":\"${KEY}-abort\",\"upload_id\":\"$UID2\"}")
 echo "$ABORT" | jq .
-[[ "$(echo "$ABORT" | jq -r '.code')" == "0" ]] || exit 1
+[[ "$(echo "$ABORT" | jq -r '.code')" == "200" ]] || exit 1
 
 echo "OK: unified file smoke passed (provider=$PROVIDER)"

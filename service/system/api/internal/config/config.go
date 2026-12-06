@@ -47,4 +47,8 @@ type Config struct {
 		Collection string `json:",optional"`
 		TopK       int    `json:",default=5"`
 	} `json:",optional"`
+	// Swagger 本地调试可开；生产务必保持 false（可用 SYSTEM_SWAGGER_ENABLED 覆盖）。
+	Swagger struct {
+		Enabled bool `json:",default=false,env=SYSTEM_SWAGGER_ENABLED"`
+	} `json:",optional"`
 }

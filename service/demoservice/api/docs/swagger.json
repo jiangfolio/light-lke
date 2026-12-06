@@ -1,0 +1,733 @@
+{
+  "consumes": [
+    "application/json"
+  ],
+  "produces": [
+    "application/json"
+  ],
+  "schemes": [
+    "http",
+    "https"
+  ],
+  "swagger": "2.0",
+  "info": {
+    "title": "demoservice",
+    "version": "v1"
+  },
+  "basePath": "/",
+  "paths": {
+    "/api/v1/file/download": {
+      "get": {
+        "produces": [
+          "application/octet-stream"
+        ],
+        "schemes": [
+          "https"
+        ],
+        "summary": "FileDownload",
+        "operationId": "fileFileDownload",
+        "parameters": [
+          {
+            "type": "string",
+            "name": "key",
+            "in": "query",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "原始字节流（或 CSV），不走统一 JSON 包络。",
+            "schema": {
+              "type": "file"
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/file/head": {
+      "get": {
+        "produces": [
+          "application/json"
+        ],
+        "schemes": [
+          "https"
+        ],
+        "summary": "FileHead",
+        "operationId": "fileFileHead",
+        "parameters": [
+          {
+            "type": "string",
+            "name": "key",
+            "in": "query",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "统一响应包络：成功为 {code:200, message:\"成功\", data:<业务体>}；业务/鉴权错误仍 HTTP 200，{code:非200, message:..., data:null}；code/message/data 三字段常驻，失败时 data 为 null 而非省略。",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "description": "200-成功<br>400-请求参数无效<br>401-未登录<br>-1-系统内部错误",
+                  "type": "integer",
+                  "example": 200
+                },
+                "data": {
+                  "$ref": "#/definitions/FileHeadResp"
+                },
+                "message": {
+                  "description": "业务提示文案",
+                  "type": "string",
+                  "example": "成功"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/file/public": {
+      "get": {
+        "produces": [
+          "application/octet-stream"
+        ],
+        "schemes": [
+          "https"
+        ],
+        "summary": "FilePublic",
+        "operationId": "fileFilePublic",
+        "parameters": [
+          {
+            "type": "string",
+            "name": "key",
+            "in": "query",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "原始字节流（或 CSV），不走统一 JSON 包络。",
+            "schema": {
+              "type": "file"
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/file/upload/abort": {
+      "post": {
+        "consumes": [
+          "application/json"
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "schemes": [
+          "https"
+        ],
+        "summary": "FileUploadAbort",
+        "operationId": "fileFileUploadAbort",
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/FileUploadAbortReq"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "统一响应包络：成功为 {code:200, message:\"成功\", data:<业务体>}；业务/鉴权错误仍 HTTP 200，{code:非200, message:..., data:null}；code/message/data 三字段常驻，失败时 data 为 null 而非省略。"
+          }
+        }
+      }
+    },
+    "/api/v1/file/upload/complete": {
+      "post": {
+        "consumes": [
+          "application/json"
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "schemes": [
+          "https"
+        ],
+        "summary": "FileUploadComplete",
+        "operationId": "fileFileUploadComplete",
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/FileUploadCompleteReq"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "统一响应包络：成功为 {code:200, message:\"成功\", data:<业务体>}；业务/鉴权错误仍 HTTP 200，{code:非200, message:..., data:null}；code/message/data 三字段常驻，失败时 data 为 null 而非省略。",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "description": "200-成功<br>400-请求参数无效<br>401-未登录<br>-1-系统内部错误",
+                  "type": "integer",
+                  "example": 200
+                },
+                "data": {
+                  "$ref": "#/definitions/FileUploadCompleteResp"
+                },
+                "message": {
+                  "description": "业务提示文案",
+                  "type": "string",
+                  "example": "成功"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/file/upload/init": {
+      "post": {
+        "consumes": [
+          "application/json"
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "schemes": [
+          "https"
+        ],
+        "summary": "FileUploadInit",
+        "operationId": "fileFileUploadInit",
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/FileUploadInitReq"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "统一响应包络：成功为 {code:200, message:\"成功\", data:<业务体>}；业务/鉴权错误仍 HTTP 200，{code:非200, message:..., data:null}；code/message/data 三字段常驻，失败时 data 为 null 而非省略。",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "description": "200-成功<br>400-请求参数无效<br>401-未登录<br>-1-系统内部错误",
+                  "type": "integer",
+                  "example": 200
+                },
+                "data": {
+                  "$ref": "#/definitions/FileUploadInitResp"
+                },
+                "message": {
+                  "description": "业务提示文案",
+                  "type": "string",
+                  "example": "成功"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/file/upload/part": {
+      "put": {
+        "consumes": [
+          "application/x-www-form-urlencoded"
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "schemes": [
+          "https"
+        ],
+        "summary": "FilePutPart",
+        "operationId": "fileFilePutPart",
+        "parameters": [
+          {
+            "type": "string",
+            "name": "key",
+            "in": "formData",
+            "required": true
+          },
+          {
+            "type": "string",
+            "name": "upload_id",
+            "in": "formData",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "统一响应包络：成功为 {code:200, message:\"成功\", data:<业务体>}；业务/鉴权错误仍 HTTP 200，{code:非200, message:..., data:null}；code/message/data 三字段常驻，失败时 data 为 null 而非省略。",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "description": "200-成功<br>400-请求参数无效<br>401-未登录<br>-1-系统内部错误",
+                  "type": "integer",
+                  "example": 200
+                },
+                "data": {
+                  "$ref": "#/definitions/FilePutPartResp"
+                },
+                "message": {
+                  "description": "业务提示文案",
+                  "type": "string",
+                  "example": "成功"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/file/upload/part_url": {
+      "post": {
+        "consumes": [
+          "application/json"
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "schemes": [
+          "https"
+        ],
+        "summary": "FileUploadPartUrl",
+        "operationId": "fileFileUploadPartUrl",
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/FileUploadPartUrlReq"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "统一响应包络：成功为 {code:200, message:\"成功\", data:<业务体>}；业务/鉴权错误仍 HTTP 200，{code:非200, message:..., data:null}；code/message/data 三字段常驻，失败时 data 为 null 而非省略。",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "description": "200-成功<br>400-请求参数无效<br>401-未登录<br>-1-系统内部错误",
+                  "type": "integer",
+                  "example": 200
+                },
+                "data": {
+                  "$ref": "#/definitions/FileUploadPartUrlResp"
+                },
+                "message": {
+                  "description": "业务提示文案",
+                  "type": "string",
+                  "example": "成功"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/file/upload/parts": {
+      "get": {
+        "produces": [
+          "application/json"
+        ],
+        "schemes": [
+          "https"
+        ],
+        "summary": "FileUploadParts",
+        "operationId": "fileFileUploadParts",
+        "parameters": [
+          {
+            "type": "string",
+            "name": "key",
+            "in": "query",
+            "required": true
+          },
+          {
+            "type": "string",
+            "name": "upload_id",
+            "in": "query",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "统一响应包络：成功为 {code:200, message:\"成功\", data:<业务体>}；业务/鉴权错误仍 HTTP 200，{code:非200, message:..., data:null}；code/message/data 三字段常驻，失败时 data 为 null 而非省略。",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "description": "200-成功<br>400-请求参数无效<br>401-未登录<br>-1-系统内部错误",
+                  "type": "integer",
+                  "example": 200
+                },
+                "data": {
+                  "$ref": "#/definitions/FileUploadPartsResp"
+                },
+                "message": {
+                  "description": "业务提示文案",
+                  "type": "string",
+                  "example": "成功"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/hello": {
+      "get": {
+        "produces": [
+          "application/json"
+        ],
+        "schemes": [
+          "https"
+        ],
+        "summary": "Hello",
+        "operationId": "helloHello",
+        "parameters": [
+          {
+            "type": "string",
+            "name": "user_id",
+            "in": "query",
+            "allowEmptyValue": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "统一响应包络：成功为 {code:200, message:\"成功\", data:<业务体>}；业务/鉴权错误仍 HTTP 200，{code:非200, message:..., data:null}；code/message/data 三字段常驻，失败时 data 为 null 而非省略。",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "description": "200-成功<br>400-请求参数无效<br>401-未登录<br>-1-系统内部错误",
+                  "type": "integer",
+                  "example": 200
+                },
+                "data": {
+                  "$ref": "#/definitions/HelloResp"
+                },
+                "message": {
+                  "description": "业务提示文案",
+                  "type": "string",
+                  "example": "成功"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "definitions": {
+    "FileHeadReq": {
+      "type": "object"
+    },
+    "FileHeadResp": {
+      "type": "object",
+      "required": [
+        "key",
+        "size",
+        "merkle_sha256",
+        "chunk_count"
+      ],
+      "properties": {
+        "chunk_count": {
+          "type": "string"
+        },
+        "key": {
+          "type": "string"
+        },
+        "merkle_sha256": {
+          "type": "string"
+        },
+        "public_url": {
+          "type": "string"
+        },
+        "size": {
+          "type": "string"
+        }
+      }
+    },
+    "FilePutPartResp": {
+      "type": "object",
+      "required": [
+        "part_number",
+        "size",
+        "sha256"
+      ],
+      "properties": {
+        "part_number": {
+          "type": "string"
+        },
+        "sha256": {
+          "type": "string"
+        },
+        "size": {
+          "type": "string"
+        }
+      }
+    },
+    "FileUploadAbortReq": {
+      "type": "object",
+      "required": [
+        "key",
+        "upload_id"
+      ],
+      "properties": {
+        "key": {
+          "type": "string"
+        },
+        "upload_id": {
+          "type": "string"
+        }
+      }
+    },
+    "FileUploadCompletePart": {
+      "type": "object",
+      "required": [
+        "part_number"
+      ],
+      "properties": {
+        "etag": {
+          "type": "string"
+        },
+        "part_number": {
+          "type": "string"
+        },
+        "sha256": {
+          "type": "string"
+        },
+        "size": {
+          "type": "string"
+        }
+      }
+    },
+    "FileUploadCompleteReq": {
+      "type": "object",
+      "required": [
+        "key",
+        "upload_id"
+      ],
+      "properties": {
+        "key": {
+          "type": "string"
+        },
+        "merkle_sha256": {
+          "type": "string"
+        },
+        "parts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/FileUploadCompletePart"
+          }
+        },
+        "upload_id": {
+          "type": "string"
+        }
+      }
+    },
+    "FileUploadCompleteResp": {
+      "type": "object",
+      "required": [
+        "key",
+        "size",
+        "merkle_sha256",
+        "chunk_count"
+      ],
+      "properties": {
+        "chunk_count": {
+          "type": "string"
+        },
+        "key": {
+          "type": "string"
+        },
+        "merkle_sha256": {
+          "type": "string"
+        },
+        "public_url": {
+          "type": "string"
+        },
+        "size": {
+          "type": "string"
+        }
+      }
+    },
+    "FileUploadInitReq": {
+      "type": "object",
+      "required": [
+        "key"
+      ],
+      "properties": {
+        "content_type": {
+          "type": "string"
+        },
+        "key": {
+          "type": "string"
+        }
+      }
+    },
+    "FileUploadInitResp": {
+      "type": "object",
+      "required": [
+        "upload_id",
+        "provider",
+        "access_mode",
+        "chunk_size",
+        "max_parts",
+        "upload_via"
+      ],
+      "properties": {
+        "access_mode": {
+          "type": "string"
+        },
+        "chunk_size": {
+          "type": "string"
+        },
+        "max_parts": {
+          "type": "string"
+        },
+        "provider": {
+          "type": "string"
+        },
+        "public_url": {
+          "type": "string"
+        },
+        "upload_id": {
+          "type": "string"
+        },
+        "upload_via": {
+          "type": "string"
+        }
+      }
+    },
+    "FileUploadPartItem": {
+      "type": "object",
+      "required": [
+        "part_number",
+        "size",
+        "sha256"
+      ],
+      "properties": {
+        "part_number": {
+          "type": "string"
+        },
+        "sha256": {
+          "type": "string"
+        },
+        "size": {
+          "type": "string"
+        }
+      }
+    },
+    "FileUploadPartUrlReq": {
+      "type": "object",
+      "required": [
+        "key",
+        "upload_id",
+        "part_number"
+      ],
+      "properties": {
+        "chunk_sha256": {
+          "type": "string"
+        },
+        "key": {
+          "type": "string"
+        },
+        "part_number": {
+          "type": "string"
+        },
+        "size": {
+          "type": "string"
+        },
+        "upload_id": {
+          "type": "string"
+        }
+      }
+    },
+    "FileUploadPartUrlResp": {
+      "type": "object",
+      "required": [
+        "upload_url",
+        "expires_at"
+      ],
+      "properties": {
+        "expires_at": {
+          "type": "string"
+        },
+        "headers": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "upload_url": {
+          "type": "string"
+        }
+      }
+    },
+    "FileUploadPartsReq": {
+      "type": "object"
+    },
+    "FileUploadPartsResp": {
+      "type": "object",
+      "required": [
+        "items"
+      ],
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/FileUploadPartItem"
+          }
+        }
+      }
+    },
+    "HelloReq": {
+      "type": "object"
+    },
+    "HelloResp": {
+      "type": "object",
+      "required": [
+        "message",
+        "user_id"
+      ],
+      "properties": {
+        "message": {
+          "type": "string"
+        },
+        "user_id": {
+          "type": "string"
+        }
+      }
+    }
+  },
+  "securityDefinitions": {
+    "Bearer": {
+      "description": "登录返回的裸 token，禁止加 Bearer 前缀",
+      "type": "apiKey",
+      "name": "Authorization",
+      "in": "header"
+    }
+  },
+  "x-date": "2026-12-06 20:06:55",
+  "x-description": "This is a goctl generated swagger file.",
+  "x-github": "https://github.com/zeromicro/go-zero",
+  "x-go-zero-doc": "https://go-zero.dev/",
+  "x-goctl-version": "1.11.0"
+}

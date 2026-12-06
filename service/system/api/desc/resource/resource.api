@@ -126,6 +126,7 @@ type ResourceTreeResp {
 	prefix:     /api/v1
 	group:      resource
 	middleware: Auth,OperLog
+	authType:   Bearer
 )
 service system {
 	@handler ResourceCreate

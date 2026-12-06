@@ -12,6 +12,7 @@ type ProfileAvatarGetReq {
 	prefix:     /api/v1
 	group:      profile/avatar
 	middleware: Auth
+	authType:   Bearer
 )
 service portal {
 	@handler ProfileAvatarUpdate

@@ -21,6 +21,7 @@ type ProfileUpdateReq {
 	prefix:     /api/v1
 	group:      profile
 	middleware: Auth,OperLog
+	authType:   Bearer
 )
 service system {
 	@handler ProfileMe

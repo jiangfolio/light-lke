@@ -67,6 +67,7 @@ service system {
 	prefix:     /api/v1
 	group:      config
 	middleware: Auth,OperLog
+	authType:   Bearer
 )
 service system {
 	@handler ConfigPage

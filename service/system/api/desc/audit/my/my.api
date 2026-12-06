@@ -19,6 +19,7 @@ type AuditOperMyPageReq {
 	prefix:     /api/v1
 	group:      audit/my
 	middleware: Auth,OperLog
+	authType:   Bearer
 )
 service system {
 	// 个人中心-我的日志：登录即可，用户名从会话取，不走角色授权

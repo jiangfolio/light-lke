@@ -34,7 +34,7 @@ go.work
 go.work.sum
 
 # =========== IDE / Editor ===========
-.cursor/
+# .cursor 作为 submodule（jiangbyte/.cursor），勿忽略
 .vscode/
 .idea/
 *.iml

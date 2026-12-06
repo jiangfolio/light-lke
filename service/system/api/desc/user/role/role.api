@@ -9,6 +9,7 @@ type UserBindRolesReq {
 	prefix:     /api/v1
 	group:      user/role
 	middleware: Auth,OperLog
+	authType:   Bearer
 )
 service system {
 	@handler UserBindRoles

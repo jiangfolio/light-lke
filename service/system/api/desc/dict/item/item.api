@@ -42,6 +42,7 @@ type DictItemPageResp {
 	prefix:     /api/v1
 	group:      dict/item
 	middleware: Auth,OperLog
+	authType:   Bearer
 )
 service system {
 	@handler DictItemCreate

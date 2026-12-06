@@ -45,14 +45,14 @@ login() {
 
 echo "== harden verify: bootstrap superadmin =="
 LOGIN="$(login "$USER" "$PASS")"
-expect_code login_super 0 "$LOGIN"
+expect_code login_super 200 "$LOGIN"
 TOKEN="$(printf '%s' "$LOGIN" | json_get "['data']['token']")"
 ME="$(printf '%s' "$LOGIN" | json_get "['data']['user']['id']")"
 AUTH=(-H "Authorization: $TOKEN" -H 'Content-Type: application/json')
 
 echo "== 1) session/tokens must not leak raw token =="
 ST="$(curl -sS "${AUTH[@]}" "$BASE/session/tokens?realm=admin&user_id=$ME")"
-expect_code session_tokens 0 "$ST"
+expect_code session_tokens 200 "$ST"
 printf '%s' "$ST" > /tmp/sec_tokens.json
 python3 - <<'PY'
 import json
@@ -77,7 +77,7 @@ expect_code kick_no_reauth 403 "$(curl -sS -X POST "${AUTH[@]}" "$BASE/session/k
 
 echo "== 3) config secrets masked on read =="
 CFG="$(curl -sS "${AUTH[@]}" "$BASE/config/page?page=1&page_size=50&group_name=storage")"
-expect_code config_page 0 "$CFG"
+expect_code config_page 200 "$CFG"
 printf '%s' "$CFG" > /tmp/sec_cfg.json
 python3 - <<'PY'
 import json
@@ -111,10 +111,10 @@ expect_code otp_no_captcha 400 "$(curl -sS -X POST "$BASE/auth/login" -H 'Conten
 echo "== 8) new role defaults not DataScopeAll =="
 CODE="sec_test_role_$(date +%s)"
 CREATE="$(curl -sS -X POST "${AUTH[@]}" "$BASE/role/create" -d "{\"name\":\"sec-test\",\"code\":\"$CODE\",\"status\":\"1\"}")"
-expect_code role_create_default_scope 0 "$CREATE"
+expect_code role_create_default_scope 200 "$CREATE"
 RID="$(printf '%s' "$CREATE" | json_get "['data']['id']")"
 DETAIL="$(curl -sS "${AUTH[@]}" "$BASE/role/detail?id=$RID")"
-expect_code role_detail 0 "$DETAIL"
+expect_code role_detail 200 "$DETAIL"
 printf '%s' "$DETAIL" > /tmp/sec_role.json
 python3 - <<'PY'
 import json
@@ -127,10 +127,10 @@ PY
 # cleanup：删除角色需要 reauth
 REAUTH_PWD="$(enc "$PASS")"
 REAUTH="$(curl -sS -X POST "${AUTH[@]}" "$BASE/auth/reauth" -d "{\"password\":\"$REAUTH_PWD\"}")"
-expect_code reauth 0 "$REAUTH"
+expect_code reauth 200 "$REAUTH"
 TICKET="$(printf '%s' "$REAUTH" | json_get "['data']['reauth_ticket']")"
 AUTH_R=(-H "Authorization: $TOKEN" -H "Content-Type: application/json" -H "X-Reauth-Ticket: $TICKET")
-expect_code role_delete_cleanup 0 "$(curl -sS -X POST "${AUTH_R[@]}" "$BASE/role/delete" -d "{\"ids\":[\"$RID\"]}")"
+expect_code role_delete_cleanup 200 "$(curl -sS -X POST "${AUTH_R[@]}" "$BASE/role/delete" -d "{\"ids\":[\"$RID\"]}")"
 
 echo "== 9) go unit: upload type / session id =="
 (cd "$ROOT" && go test ./common/storage/ ./common/session/ ./service/system/api/internal/logic/privceil/ -count=1)

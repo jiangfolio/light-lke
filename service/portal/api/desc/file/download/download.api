@@ -17,6 +17,7 @@ type FileKeyReq {
 	prefix:     /api/v1
 	group:      file/download
 	middleware: Auth,OperLog
+	authType:   Bearer
 )
 service portal {
 	@handler FileDownloadUrl
@@ -27,6 +28,7 @@ service portal {
 	prefix:     /api/v1
 	group:      file/download
 	middleware: Auth
+	authType:   Bearer
 )
 service portal {
 	@handler FileDownload

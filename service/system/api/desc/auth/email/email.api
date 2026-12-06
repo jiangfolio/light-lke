@@ -33,6 +33,7 @@ service system {
 	prefix:     /api/v1
 	group:      auth/email
 	middleware: Auth,OperLog
+	authType:   Bearer
 )
 service system {
 	@handler BindEmailSend

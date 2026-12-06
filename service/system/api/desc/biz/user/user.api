@@ -53,6 +53,7 @@ type BizUserPageResp {
 	prefix:     /api/v1
 	group:      biz/user
 	middleware: Auth,OperLog
+	authType:   Bearer
 )
 service system {
 	@handler BizUserCreate

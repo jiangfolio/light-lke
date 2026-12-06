@@ -1,12 +1,14 @@
 package main
 
 import (
+	_ "embed"
 	"flag"
 	"fmt"
 	"net/http"
 	"time"
 
 	"github.com/jiangbyte/light-gozero/common/response"
+	"github.com/jiangbyte/light-gozero/common/swaggerui"
 	"github.com/jiangbyte/light-gozero/service/portal/api/internal/config"
 	"github.com/jiangbyte/light-gozero/service/portal/api/internal/handler"
 	chathandler "github.com/jiangbyte/light-gozero/service/portal/api/internal/handler/chat"
@@ -16,6 +18,9 @@ import (
 	"github.com/zeromicro/go-zero/core/conf"
 	"github.com/zeromicro/go-zero/rest"
 )
+
+//go:embed docs/swagger.json
+var swaggerDoc []byte
 
 var configFile = flag.String("f", "etc/portal.yaml", "the config file")
 
@@ -41,6 +46,8 @@ func main() {
 	}
 
 	handler.RegisterHandlers(server, ctx)
+	// 3. Swagger（默认关；本地 Enabled=true 或 PORTAL_SWAGGER_ENABLED=true）
+	swaggerui.Register(server, c.Swagger.Enabled, swaggerDoc)
 
 	// 3. SSE 对话：长超时，不走 goctl 生成路由
 	sseTimeout := time.Duration(c.LLM.TimeoutSeconds) * time.Second

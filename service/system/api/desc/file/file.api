@@ -50,6 +50,7 @@ type FileDeleteReq {
 	prefix:     /api/v1
 	group:      file
 	middleware: Auth,OperLog
+	authType:   Bearer
 )
 service system {
 	@handler FilePage

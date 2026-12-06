@@ -45,6 +45,7 @@ type AuditOperExportReq {
 	prefix:     /api/v1
 	group:      audit/oper
 	middleware: Auth,OperLog
+	authType:   Bearer
 )
 service system {
 	@handler AuditOperPage

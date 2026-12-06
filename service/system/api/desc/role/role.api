@@ -57,6 +57,7 @@ type RolePageResp {
 	prefix:     /api/v1
 	group:      role
 	middleware: Auth,OperLog
+	authType:   Bearer
 )
 service system {
 	@handler RoleCreate

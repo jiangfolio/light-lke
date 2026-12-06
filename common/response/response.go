@@ -12,15 +12,15 @@ import (
 	"github.com/zeromicro/go-zero/rest/httpx"
 )
 
-// Body 统一 HTTP 包络：业务数据放在 data，错误信息放在 message。
+// Body 统一 HTTP 包络：code / message / data 三字段常驻；无业务体时 data 为 null。
 type Body struct {
 	Code    int    `json:"code"`
 	Message string `json:"message"`
-	Data    any    `json:"data,omitempty"`
+	Data    any    `json:"data"`
 }
 
 const (
-	codeOK           = 0
+	codeOK           = 200
 	codeInternalFail = -1
 	codeNotFound     = 404
 	codeNotAllowed   = 405
@@ -48,6 +48,7 @@ func Setup() {
 			return http.StatusOK, Body{
 				Code:    ce.Code,
 				Message: ce.Message,
+				Data:    nil,
 			}
 		}
 		// go-zero httpx.Parse 必填缺失等：对外明确 400，不暴露框架英文原文
@@ -56,12 +57,14 @@ func Setup() {
 			return http.StatusOK, Body{
 				Code:    400,
 				Message: "请求参数无效",
+				Data:    nil,
 			}
 		}
 		logc.Errorf(ctx, "unhandled error: %v", err)
 		return http.StatusOK, Body{
 			Code:    codeInternalFail,
 			Message: msgInternalFail,
+			Data:    nil,
 		}
 	})
 }
@@ -93,6 +96,7 @@ func NotFoundHandler() http.Handler {
 		httpx.WriteJsonCtx(r.Context(), w, http.StatusNotFound, Body{
 			Code:    codeNotFound,
 			Message: msgNotFound,
+			Data:    nil,
 		})
 	})
 }
@@ -103,6 +107,7 @@ func NotAllowedHandler() http.Handler {
 		httpx.WriteJsonCtx(r.Context(), w, http.StatusMethodNotAllowed, Body{
 			Code:    codeNotAllowed,
 			Message: msgNotAllowed,
+			Data:    nil,
 		})
 	})
 }

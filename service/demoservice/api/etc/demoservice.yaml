@@ -25,3 +25,7 @@ Storage:
     SecretKey: infra123!
     ForcePathStyle: true
     PresignExpireSeconds: 900
+
+# Swagger 默认关闭；本地可设 Enabled: true 或环境变量 DEMOSERVICE_SWAGGER_ENABLED=true
+Swagger:
+  Enabled: false

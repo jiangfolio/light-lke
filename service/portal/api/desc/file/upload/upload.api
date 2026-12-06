@@ -91,6 +91,7 @@ type FilePutPartReq {
 	prefix:     /api/v1
 	group:      file/upload
 	middleware: Auth,OperLog
+	authType:   Bearer
 )
 service portal {
 	@handler FileUploadInit
@@ -113,6 +114,7 @@ service portal {
 	prefix:     /api/v1
 	group:      file/upload
 	middleware: Auth
+	authType:   Bearer
 )
 service portal {
 	@handler FilePutPart

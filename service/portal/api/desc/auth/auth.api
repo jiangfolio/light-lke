@@ -73,6 +73,7 @@ service portal {
 	prefix:     /api/v1
 	group:      auth
 	middleware: Auth,OperLog
+	authType:   Bearer
 )
 service portal {
 	@handler Logout

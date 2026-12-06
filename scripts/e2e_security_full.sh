@@ -181,7 +181,7 @@ assert_ok session_scope_page "$SPG"
 printf '%s' "$SPG" | python3 -c "
 import sys, json
 d=json.load(sys.stdin)
-assert d.get('code')==0, d
+assert d.get('code')==200, d
 items=(d.get('data') or {}).get('items') or []
 ids={i.get('user_id') for i in items}
 me='$SCOPE_UID'
@@ -215,7 +215,7 @@ assert_ok file_scope_page "$FP"
 printf '%s' "$FP" | python3 -c "
 import sys, json
 d=json.load(sys.stdin)
-assert d.get('code')==0, d
+assert d.get('code')==200, d
 items=(d.get('data') or {}).get('items') or []
 assert all(i.get('id')!='$FID' for i in items), items
 " || { echo "FAIL file_scope leaked fid=$FID body=$FP" >&2; exit 1; }
@@ -290,7 +290,7 @@ C2="$(code_of <"$WORKDIR/c2.json")"
 A1="$(code_of <"$WORKDIR/a1.json")"
 OK_N=0
 for c in "$C1" "$C2" "$A1"; do
-  [[ "$c" == "0" ]] && OK_N=$((OK_N+1))
+  [[ "$c" == "200" ]] && OK_N=$((OK_N+1))
 done
 if [[ "$OK_N" -ne 1 ]]; then
   echo "FAIL upload_race want exactly 1 success got ok=$OK_N c1=$C1 c2=$C2 a1=$A1" >&2
@@ -396,8 +396,8 @@ NPWD="$(enc 'ResetRace@123456')"
 R1="$(code_of <"$WORKDIR/rst1.json")"
 R2="$(code_of <"$WORKDIR/rst2.json")"
 OK_R=0
-[[ "$R1" == "0" ]] && OK_R=$((OK_R+1))
-[[ "$R2" == "0" ]] && OK_R=$((OK_R+1))
+[[ "$R1" == "200" ]] && OK_R=$((OK_R+1))
+[[ "$R2" == "200" ]] && OK_R=$((OK_R+1))
 if [[ "$OK_R" -ne 1 ]]; then
   echo "FAIL otp_token_race want 1 success got r1=$R1 r2=$R2" >&2
   cat "$WORKDIR/rst1.json" "$WORKDIR/rst2.json" >&2
@@ -510,8 +510,8 @@ PCOMP="{\"object_key\":\"$P_KEY\",\"upload_id\":\"$P_UP\",\"parts\":[{\"part_num
 PC1="$(code_of <"$WORKDIR/pc1.json")"
 PA1="$(code_of <"$WORKDIR/pa1.json")"
 POK=0
-[[ "$PC1" == "0" ]] && POK=$((POK+1))
-[[ "$PA1" == "0" ]] && POK=$((POK+1))
+[[ "$PC1" == "200" ]] && POK=$((POK+1))
+[[ "$PA1" == "200" ]] && POK=$((POK+1))
 [[ "$POK" -eq 1 ]] || { echo "FAIL portal_upload_race pc1=$PC1 pa1=$PA1" >&2; exit 1; }
 echo "OK   portal_upload_race (pc1=$PC1 pa1=$PA1)"
 

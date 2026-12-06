@@ -34,6 +34,7 @@ type DictByCodeResp {
 	prefix:     /api/v1
 	group:      dict
 	middleware: Auth,OperLog
+	authType:   Bearer
 )
 service system {
 	@handler DictByCode

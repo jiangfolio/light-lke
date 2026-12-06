@@ -32,6 +32,7 @@ type UserResourcesResp {
 	prefix:     /api/v1
 	group:      user/resource
 	middleware: Auth,OperLog
+	authType:   Bearer
 )
 service system {
 	@handler UserResources

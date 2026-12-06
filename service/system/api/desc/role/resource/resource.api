@@ -9,6 +9,7 @@ type RoleBindResourcesReq {
 	prefix:     /api/v1
 	group:      role/resource
 	middleware: Auth,OperLog
+	authType:   Bearer
 )
 service system {
 	@handler RoleBindResources

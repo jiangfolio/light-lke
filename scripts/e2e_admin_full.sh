@@ -121,7 +121,7 @@ assert_ok profile_update "$(curl -sS -X POST "${AUTH[@]}" "$BASE/profile/update"
 # 头像：无文件期望业务拒绝（未设置）
 AV_MISS="$(curl -sS "$BASE/user/avatar?id=$ME")"
 AV_CODE="$(printf '%s' "$AV_MISS" | code_of 2>/dev/null || echo bad)"
-[[ "$AV_CODE" == "404" || "$AV_CODE" == "400" || "$AV_CODE" == "0" ]] || {
+[[ "$AV_CODE" == "404" || "$AV_CODE" == "400" || "$AV_CODE" == "200" ]] || {
   # 也可能是裸 HTTP 404
   AV_HTTP="$(curl -sS -o /dev/null -w '%{http_code}' "$BASE/user/avatar?id=$ME")"
   [[ "$AV_HTTP" == "404" || "$AV_HTTP" == "400" || "$AV_HTTP" == "200" ]] || {
@@ -388,7 +388,7 @@ assert_ok dict_by_code "$DBC"
 printf '%s' "$DBC" | python3 -c "
 import sys, json
 d=json.load(sys.stdin)
-assert d.get('code')==0, d
+assert d.get('code')==200, d
 items=(d.get('data') or {}).get('items') or []
 assert isinstance(items, list) and len(items)>=1, items
 for it in items:

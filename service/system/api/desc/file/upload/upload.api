@@ -91,6 +91,7 @@ type FilePutPartReq {
 	prefix:     /api/v1
 	group:      file/upload
 	middleware: Auth,OperLog
+	authType:   Bearer
 )
 service system {
 	@handler FileUploadInit
@@ -113,6 +114,7 @@ service system {
 	prefix:     /api/v1
 	group:      file/upload
 	middleware: Auth
+	authType:   Bearer
 )
 service system {
 	// handler 写 ETag / 二进制流，勿改回 OkJson

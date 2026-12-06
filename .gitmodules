@@ -1,3 +1,6 @@
 [submodule ".cursorrules"]
 	path = .cursorrules
 	url = git@github.com:zeromicro/ai-context.git
+[submodule ".cursor"]
+	path = .cursor
+	url = git@github.com:jiangbyte/.cursor.git

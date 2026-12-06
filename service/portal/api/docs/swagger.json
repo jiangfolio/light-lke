@@ -1,0 +1,2235 @@
+{
+  "consumes": [
+    "application/json"
+  ],
+  "produces": [
+    "application/json"
+  ],
+  "schemes": [
+    "http",
+    "https"
+  ],
+  "swagger": "2.0",
+  "info": {
+    "title": "portal",
+    "version": "v1"
+  },
+  "basePath": "/",
+  "paths": {
+    "/api/v1/auth/captcha": {
+      "get": {
+        "produces": [
+          "application/json"
+        ],
+        "schemes": [
+          "https"
+        ],
+        "summary": "Captcha",
+        "operationId": "authCaptcha",
+        "responses": {
+          "200": {
+            "description": "统一响应包络：成功为 {code:200, message:\"成功\", data:<业务体>}；业务/鉴权错误仍 HTTP 200，{code:非200, message:..., data:null}；code/message/data 三字段常驻，失败时 data 为 null 而非省略。",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "description": "200-成功<br>400-请求参数无效<br>401-未登录或登录已失效<br>403-无权限或需二次确认<br>-1-系统内部错误",
+                  "type": "integer",
+                  "example": 200
+                },
+                "data": {
+                  "$ref": "#/definitions/CaptchaResp"
+                },
+                "message": {
+                  "description": "业务提示文案",
+                  "type": "string",
+                  "example": "成功"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/change_password": {
+      "post": {
+        "consumes": [
+          "application/json"
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "schemes": [
+          "https"
+        ],
+        "summary": "ChangePassword",
+        "operationId": "auth/PasswordChangePassword",
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/ChangePasswordReq"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "统一响应包络：成功为 {code:200, message:\"成功\", data:<业务体>}；业务/鉴权错误仍 HTTP 200，{code:非200, message:..., data:null}；code/message/data 三字段常驻，失败时 data 为 null 而非省略。"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/auth/email/bind/confirm": {
+      "post": {
+        "consumes": [
+          "application/json"
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "schemes": [
+          "https"
+        ],
+        "summary": "BindEmailConfirm",
+        "operationId": "auth/EmailBindEmailConfirm",
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/BindEmailConfirmReq"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "统一响应包络：成功为 {code:200, message:\"成功\", data:<业务体>}；业务/鉴权错误仍 HTTP 200，{code:非200, message:..., data:null}；code/message/data 三字段常驻，失败时 data 为 null 而非省略。"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/auth/email/bind/send_code": {
+      "post": {
+        "consumes": [
+          "application/json"
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "schemes": [
+          "https"
+        ],
+        "summary": "BindEmailSend",
+        "operationId": "auth/EmailBindEmailSend",
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/BindEmailSendReq"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "统一响应包络：成功为 {code:200, message:\"成功\", data:<业务体>}；业务/鉴权错误仍 HTTP 200，{code:非200, message:..., data:null}；code/message/data 三字段常驻，失败时 data 为 null 而非省略。"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/auth/email/send_code": {
+      "post": {
+        "consumes": [
+          "application/json"
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "schemes": [
+          "https"
+        ],
+        "summary": "SendEmailCode",
+        "operationId": "auth/EmailSendEmailCode",
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/SendEmailCodeReq"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "统一响应包络：成功为 {code:200, message:\"成功\", data:<业务体>}；业务/鉴权错误仍 HTTP 200，{code:非200, message:..., data:null}；code/message/data 三字段常驻，失败时 data 为 null 而非省略。"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/login": {
+      "post": {
+        "consumes": [
+          "application/json"
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "schemes": [
+          "https"
+        ],
+        "summary": "Login",
+        "operationId": "authLogin",
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/LoginReq"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "统一响应包络：成功为 {code:200, message:\"成功\", data:<业务体>}；业务/鉴权错误仍 HTTP 200，{code:非200, message:..., data:null}；code/message/data 三字段常驻，失败时 data 为 null 而非省略。",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "description": "200-成功<br>400-请求参数无效<br>401-未登录或登录已失效<br>403-无权限或需二次确认<br>-1-系统内部错误",
+                  "type": "integer",
+                  "example": 200
+                },
+                "data": {
+                  "$ref": "#/definitions/LoginResp"
+                },
+                "message": {
+                  "description": "业务提示文案",
+                  "type": "string",
+                  "example": "成功"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/logout": {
+      "post": {
+        "produces": [
+          "application/json"
+        ],
+        "schemes": [
+          "https"
+        ],
+        "summary": "Logout",
+        "operationId": "authLogout",
+        "responses": {
+          "200": {
+            "description": "统一响应包络：成功为 {code:200, message:\"成功\", data:<业务体>}；业务/鉴权错误仍 HTTP 200，{code:非200, message:..., data:null}；code/message/data 三字段常驻，失败时 data 为 null 而非省略。"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/auth/password/forgot/reset": {
+      "post": {
+        "consumes": [
+          "application/json"
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "schemes": [
+          "https"
+        ],
+        "summary": "ForgotReset",
+        "operationId": "auth/PasswordForgotReset",
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/ForgotResetReq"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "统一响应包络：成功为 {code:200, message:\"成功\", data:<业务体>}；业务/鉴权错误仍 HTTP 200，{code:非200, message:..., data:null}；code/message/data 三字段常驻，失败时 data 为 null 而非省略。"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/password/forgot/send_code": {
+      "post": {
+        "consumes": [
+          "application/json"
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "schemes": [
+          "https"
+        ],
+        "summary": "ForgotSendCode",
+        "operationId": "auth/PasswordForgotSendCode",
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/ForgotSendCodeReq"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "统一响应包络：成功为 {code:200, message:\"成功\", data:<业务体>}；业务/鉴权错误仍 HTTP 200，{code:非200, message:..., data:null}；code/message/data 三字段常驻，失败时 data 为 null 而非省略。"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/public_key": {
+      "get": {
+        "produces": [
+          "application/json"
+        ],
+        "schemes": [
+          "https"
+        ],
+        "summary": "PublicKey",
+        "operationId": "authPublicKey",
+        "responses": {
+          "200": {
+            "description": "统一响应包络：成功为 {code:200, message:\"成功\", data:<业务体>}；业务/鉴权错误仍 HTTP 200，{code:非200, message:..., data:null}；code/message/data 三字段常驻，失败时 data 为 null 而非省略。",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "description": "200-成功<br>400-请求参数无效<br>401-未登录或登录已失效<br>403-无权限或需二次确认<br>-1-系统内部错误",
+                  "type": "integer",
+                  "example": 200
+                },
+                "data": {
+                  "$ref": "#/definitions/PublicKeyResp"
+                },
+                "message": {
+                  "description": "业务提示文案",
+                  "type": "string",
+                  "example": "成功"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/reauth": {
+      "post": {
+        "consumes": [
+          "application/json"
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "schemes": [
+          "https"
+        ],
+        "summary": "Reauth",
+        "operationId": "authReauth",
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/ReauthReq"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "统一响应包络：成功为 {code:200, message:\"成功\", data:<业务体>}；业务/鉴权错误仍 HTTP 200，{code:非200, message:..., data:null}；code/message/data 三字段常驻，失败时 data 为 null 而非省略。",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "description": "200-成功<br>400-请求参数无效<br>401-未登录或登录已失效<br>403-无权限或需二次确认<br>-1-系统内部错误",
+                  "type": "integer",
+                  "example": 200
+                },
+                "data": {
+                  "$ref": "#/definitions/ReauthResp"
+                },
+                "message": {
+                  "description": "业务提示文案",
+                  "type": "string",
+                  "example": "成功"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/auth/register": {
+      "post": {
+        "consumes": [
+          "application/json"
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "schemes": [
+          "https"
+        ],
+        "summary": "Register",
+        "operationId": "authRegister",
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/RegisterReq"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "统一响应包络：成功为 {code:200, message:\"成功\", data:<业务体>}；业务/鉴权错误仍 HTTP 200，{code:非200, message:..., data:null}；code/message/data 三字段常驻，失败时 data 为 null 而非省略。"
+          }
+        }
+      }
+    },
+    "/api/v1/chat/message/page": {
+      "get": {
+        "produces": [
+          "application/json"
+        ],
+        "schemes": [
+          "https"
+        ],
+        "summary": "ChatMessagePage",
+        "operationId": "chat/MessageChatMessagePage",
+        "parameters": [
+          {
+            "type": "string",
+            "name": "session_id",
+            "in": "query",
+            "required": true
+          },
+          {
+            "type": "string",
+            "name": "page",
+            "in": "query",
+            "required": true
+          },
+          {
+            "type": "string",
+            "name": "page_size",
+            "in": "query",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "统一响应包络：成功为 {code:200, message:\"成功\", data:<业务体>}；业务/鉴权错误仍 HTTP 200，{code:非200, message:..., data:null}；code/message/data 三字段常驻，失败时 data 为 null 而非省略。",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "description": "200-成功<br>400-请求参数无效<br>401-未登录或登录已失效<br>403-无权限或需二次确认<br>-1-系统内部错误",
+                  "type": "integer",
+                  "example": 200
+                },
+                "data": {
+                  "$ref": "#/definitions/ChatMessagePageResp"
+                },
+                "message": {
+                  "description": "业务提示文案",
+                  "type": "string",
+                  "example": "成功"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/chat/session/create": {
+      "post": {
+        "produces": [
+          "application/json"
+        ],
+        "schemes": [
+          "https"
+        ],
+        "summary": "ChatSessionCreate",
+        "operationId": "chat/SessionChatSessionCreate",
+        "responses": {
+          "200": {
+            "description": "统一响应包络：成功为 {code:200, message:\"成功\", data:<业务体>}；业务/鉴权错误仍 HTTP 200，{code:非200, message:..., data:null}；code/message/data 三字段常驻，失败时 data 为 null 而非省略。",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "description": "200-成功<br>400-请求参数无效<br>401-未登录或登录已失效<br>403-无权限或需二次确认<br>-1-系统内部错误",
+                  "type": "integer",
+                  "example": 200
+                },
+                "data": {
+                  "$ref": "#/definitions/ChatSessionCreateResp"
+                },
+                "message": {
+                  "description": "业务提示文案",
+                  "type": "string",
+                  "example": "成功"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/chat/session/delete": {
+      "post": {
+        "consumes": [
+          "application/json"
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "schemes": [
+          "https"
+        ],
+        "summary": "ChatSessionDelete",
+        "operationId": "chat/SessionChatSessionDelete",
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/ChatSessionDeleteReq"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "统一响应包络：成功为 {code:200, message:\"成功\", data:<业务体>}；业务/鉴权错误仍 HTTP 200，{code:非200, message:..., data:null}；code/message/data 三字段常驻，失败时 data 为 null 而非省略。"
+          }
+        }
+      }
+    },
+    "/api/v1/chat/session/page": {
+      "get": {
+        "produces": [
+          "application/json"
+        ],
+        "schemes": [
+          "https"
+        ],
+        "summary": "ChatSessionPage",
+        "operationId": "chat/SessionChatSessionPage",
+        "parameters": [
+          {
+            "type": "string",
+            "name": "page",
+            "in": "query",
+            "required": true
+          },
+          {
+            "type": "string",
+            "name": "page_size",
+            "in": "query",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "统一响应包络：成功为 {code:200, message:\"成功\", data:<业务体>}；业务/鉴权错误仍 HTTP 200，{code:非200, message:..., data:null}；code/message/data 三字段常驻，失败时 data 为 null 而非省略。",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "description": "200-成功<br>400-请求参数无效<br>401-未登录或登录已失效<br>403-无权限或需二次确认<br>-1-系统内部错误",
+                  "type": "integer",
+                  "example": 200
+                },
+                "data": {
+                  "$ref": "#/definitions/ChatSessionPageResp"
+                },
+                "message": {
+                  "description": "业务提示文案",
+                  "type": "string",
+                  "example": "成功"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/chat/session/rename": {
+      "post": {
+        "consumes": [
+          "application/json"
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "schemes": [
+          "https"
+        ],
+        "summary": "ChatSessionRename",
+        "operationId": "chat/SessionChatSessionRename",
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/ChatSessionRenameReq"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "统一响应包络：成功为 {code:200, message:\"成功\", data:<业务体>}；业务/鉴权错误仍 HTTP 200，{code:非200, message:..., data:null}；code/message/data 三字段常驻，失败时 data 为 null 而非省略。"
+          }
+        }
+      }
+    },
+    "/api/v1/config/public": {
+      "get": {
+        "produces": [
+          "application/json"
+        ],
+        "schemes": [
+          "https"
+        ],
+        "summary": "ConfigPublic",
+        "operationId": "configConfigPublic",
+        "responses": {
+          "200": {
+            "description": "统一响应包络：成功为 {code:200, message:\"成功\", data:<业务体>}；业务/鉴权错误仍 HTTP 200，{code:非200, message:..., data:null}；code/message/data 三字段常驻，失败时 data 为 null 而非省略。",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "description": "200-成功<br>400-请求参数无效<br>401-未登录或登录已失效<br>403-无权限或需二次确认<br>-1-系统内部错误",
+                  "type": "integer",
+                  "example": 200
+                },
+                "data": {
+                  "$ref": "#/definitions/ConfigPublicResp"
+                },
+                "message": {
+                  "description": "业务提示文案",
+                  "type": "string",
+                  "example": "成功"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/dict/by_code": {
+      "get": {
+        "produces": [
+          "application/json"
+        ],
+        "schemes": [
+          "https"
+        ],
+        "summary": "DictByCode",
+        "operationId": "dictDictByCode",
+        "parameters": [
+          {
+            "type": "string",
+            "name": "dict_code",
+            "in": "query",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "统一响应包络：成功为 {code:200, message:\"成功\", data:<业务体>}；业务/鉴权错误仍 HTTP 200，{code:非200, message:..., data:null}；code/message/data 三字段常驻，失败时 data 为 null 而非省略。",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "description": "200-成功<br>400-请求参数无效<br>401-未登录或登录已失效<br>403-无权限或需二次确认<br>-1-系统内部错误",
+                  "type": "integer",
+                  "example": 200
+                },
+                "data": {
+                  "$ref": "#/definitions/DictByCodeResp"
+                },
+                "message": {
+                  "description": "业务提示文案",
+                  "type": "string",
+                  "example": "成功"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/file/download": {
+      "get": {
+        "produces": [
+          "application/octet-stream"
+        ],
+        "schemes": [
+          "https"
+        ],
+        "summary": "FileDownload",
+        "operationId": "file/DownloadFileDownload",
+        "parameters": [
+          {
+            "type": "string",
+            "name": "key",
+            "in": "query",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "原始字节流（或 CSV），不走统一 JSON 包络。",
+            "schema": {
+              "type": "file"
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/file/download_url": {
+      "get": {
+        "produces": [
+          "application/json"
+        ],
+        "schemes": [
+          "https"
+        ],
+        "summary": "FileDownloadUrl",
+        "operationId": "file/DownloadFileDownloadUrl",
+        "parameters": [
+          {
+            "type": "string",
+            "name": "id",
+            "in": "query",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "统一响应包络：成功为 {code:200, message:\"成功\", data:<业务体>}；业务/鉴权错误仍 HTTP 200，{code:非200, message:..., data:null}；code/message/data 三字段常驻，失败时 data 为 null 而非省略。",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "description": "200-成功<br>400-请求参数无效<br>401-未登录或登录已失效<br>403-无权限或需二次确认<br>-1-系统内部错误",
+                  "type": "integer",
+                  "example": 200
+                },
+                "data": {
+                  "$ref": "#/definitions/FileDownloadUrlResp"
+                },
+                "message": {
+                  "description": "业务提示文案",
+                  "type": "string",
+                  "example": "成功"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/file/public": {
+      "get": {
+        "produces": [
+          "application/octet-stream"
+        ],
+        "schemes": [
+          "https"
+        ],
+        "summary": "FilePublic",
+        "operationId": "file/DownloadFilePublic",
+        "parameters": [
+          {
+            "type": "string",
+            "name": "key",
+            "in": "query",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "原始字节流（或 CSV），不走统一 JSON 包络。",
+            "schema": {
+              "type": "file"
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/file/upload/abort": {
+      "post": {
+        "consumes": [
+          "application/json"
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "schemes": [
+          "https"
+        ],
+        "summary": "FileUploadAbort",
+        "operationId": "file/UploadFileUploadAbort",
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/FileUploadAbortReq"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "统一响应包络：成功为 {code:200, message:\"成功\", data:<业务体>}；业务/鉴权错误仍 HTTP 200，{code:非200, message:..., data:null}；code/message/data 三字段常驻，失败时 data 为 null 而非省略。"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/file/upload/complete": {
+      "post": {
+        "consumes": [
+          "application/json"
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "schemes": [
+          "https"
+        ],
+        "summary": "FileUploadComplete",
+        "operationId": "file/UploadFileUploadComplete",
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/FileUploadCompleteReq"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "统一响应包络：成功为 {code:200, message:\"成功\", data:<业务体>}；业务/鉴权错误仍 HTTP 200，{code:非200, message:..., data:null}；code/message/data 三字段常驻，失败时 data 为 null 而非省略。",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "description": "200-成功<br>400-请求参数无效<br>401-未登录或登录已失效<br>403-无权限或需二次确认<br>-1-系统内部错误",
+                  "type": "integer",
+                  "example": 200
+                },
+                "data": {
+                  "$ref": "#/definitions/FileUploadCompleteResp"
+                },
+                "message": {
+                  "description": "业务提示文案",
+                  "type": "string",
+                  "example": "成功"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/file/upload/init": {
+      "post": {
+        "consumes": [
+          "application/json"
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "schemes": [
+          "https"
+        ],
+        "summary": "FileUploadInit",
+        "operationId": "file/UploadFileUploadInit",
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/FileUploadInitReq"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "统一响应包络：成功为 {code:200, message:\"成功\", data:<业务体>}；业务/鉴权错误仍 HTTP 200，{code:非200, message:..., data:null}；code/message/data 三字段常驻，失败时 data 为 null 而非省略。",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "description": "200-成功<br>400-请求参数无效<br>401-未登录或登录已失效<br>403-无权限或需二次确认<br>-1-系统内部错误",
+                  "type": "integer",
+                  "example": 200
+                },
+                "data": {
+                  "$ref": "#/definitions/FileUploadInitResp"
+                },
+                "message": {
+                  "description": "业务提示文案",
+                  "type": "string",
+                  "example": "成功"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/file/upload/part": {
+      "put": {
+        "consumes": [
+          "application/x-www-form-urlencoded"
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "schemes": [
+          "https"
+        ],
+        "summary": "FilePutPart",
+        "operationId": "file/UploadFilePutPart",
+        "parameters": [
+          {
+            "type": "string",
+            "name": "key",
+            "in": "formData",
+            "required": true
+          },
+          {
+            "type": "string",
+            "name": "upload_id",
+            "in": "formData",
+            "required": true
+          },
+          {
+            "type": "string",
+            "name": "part_number",
+            "in": "formData",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "统一响应包络：成功为 {code:200, message:\"成功\", data:<业务体>}；业务/鉴权错误仍 HTTP 200，{code:非200, message:..., data:null}；code/message/data 三字段常驻，失败时 data 为 null 而非省略。",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "description": "200-成功<br>400-请求参数无效<br>401-未登录或登录已失效<br>403-无权限或需二次确认<br>-1-系统内部错误",
+                  "type": "integer",
+                  "example": 200
+                },
+                "data": {
+                  "$ref": "#/definitions/FilePutPartResp"
+                },
+                "message": {
+                  "description": "业务提示文案",
+                  "type": "string",
+                  "example": "成功"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/file/upload/part_url": {
+      "post": {
+        "consumes": [
+          "application/json"
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "schemes": [
+          "https"
+        ],
+        "summary": "FileUploadPartUrl",
+        "operationId": "file/UploadFileUploadPartUrl",
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/FileUploadPartUrlReq"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "统一响应包络：成功为 {code:200, message:\"成功\", data:<业务体>}；业务/鉴权错误仍 HTTP 200，{code:非200, message:..., data:null}；code/message/data 三字段常驻，失败时 data 为 null 而非省略。",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "description": "200-成功<br>400-请求参数无效<br>401-未登录或登录已失效<br>403-无权限或需二次确认<br>-1-系统内部错误",
+                  "type": "integer",
+                  "example": 200
+                },
+                "data": {
+                  "$ref": "#/definitions/FileUploadPartUrlResp"
+                },
+                "message": {
+                  "description": "业务提示文案",
+                  "type": "string",
+                  "example": "成功"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/file/upload/parts": {
+      "get": {
+        "produces": [
+          "application/json"
+        ],
+        "schemes": [
+          "https"
+        ],
+        "summary": "FileUploadParts",
+        "operationId": "file/UploadFileUploadParts",
+        "parameters": [
+          {
+            "type": "string",
+            "name": "object_key",
+            "in": "query",
+            "required": true
+          },
+          {
+            "type": "string",
+            "name": "upload_id",
+            "in": "query",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "统一响应包络：成功为 {code:200, message:\"成功\", data:<业务体>}；业务/鉴权错误仍 HTTP 200，{code:非200, message:..., data:null}；code/message/data 三字段常驻，失败时 data 为 null 而非省略。",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "description": "200-成功<br>400-请求参数无效<br>401-未登录或登录已失效<br>403-无权限或需二次确认<br>-1-系统内部错误",
+                  "type": "integer",
+                  "example": 200
+                },
+                "data": {
+                  "$ref": "#/definitions/FileUploadPartsResp"
+                },
+                "message": {
+                  "description": "业务提示文案",
+                  "type": "string",
+                  "example": "成功"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/profile/avatar": {
+      "get": {
+        "produces": [
+          "application/octet-stream"
+        ],
+        "schemes": [
+          "https"
+        ],
+        "summary": "ProfileAvatarGet",
+        "operationId": "profile/AvatarProfileAvatarGet",
+        "parameters": [
+          {
+            "type": "string",
+            "name": "id",
+            "in": "query",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "原始字节流（或 CSV），不走统一 JSON 包络。",
+            "schema": {
+              "type": "file"
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/profile/avatar/update": {
+      "post": {
+        "consumes": [
+          "application/json"
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "schemes": [
+          "https"
+        ],
+        "summary": "ProfileAvatarUpdate",
+        "operationId": "profile/AvatarProfileAvatarUpdate",
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/ProfileAvatarUpdateReq"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "统一响应包络：成功为 {code:200, message:\"成功\", data:<业务体>}；业务/鉴权错误仍 HTTP 200，{code:非200, message:..., data:null}；code/message/data 三字段常驻，失败时 data 为 null 而非省略。"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/profile/me": {
+      "get": {
+        "produces": [
+          "application/json"
+        ],
+        "schemes": [
+          "https"
+        ],
+        "summary": "Me",
+        "operationId": "profileMe",
+        "responses": {
+          "200": {
+            "description": "统一响应包络：成功为 {code:200, message:\"成功\", data:<业务体>}；业务/鉴权错误仍 HTTP 200，{code:非200, message:..., data:null}；code/message/data 三字段常驻，失败时 data 为 null 而非省略。",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "description": "200-成功<br>400-请求参数无效<br>401-未登录或登录已失效<br>403-无权限或需二次确认<br>-1-系统内部错误",
+                  "type": "integer",
+                  "example": 200
+                },
+                "data": {
+                  "$ref": "#/definitions/MeResp"
+                },
+                "message": {
+                  "description": "业务提示文案",
+                  "type": "string",
+                  "example": "成功"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/profile/update": {
+      "post": {
+        "consumes": [
+          "application/json"
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "schemes": [
+          "https"
+        ],
+        "summary": "ProfileUpdate",
+        "operationId": "profileProfileUpdate",
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/ProfileUpdateReq"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "统一响应包络：成功为 {code:200, message:\"成功\", data:<业务体>}；业务/鉴权错误仍 HTTP 200，{code:非200, message:..., data:null}；code/message/data 三字段常驻，失败时 data 为 null 而非省略。"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    }
+  },
+  "definitions": {
+    "BindEmailConfirmReq": {
+      "type": "object",
+      "required": [
+        "email",
+        "otp_code"
+      ],
+      "properties": {
+        "channel": {
+          "type": "string"
+        },
+        "email": {
+          "type": "string"
+        },
+        "otp_code": {
+          "type": "string"
+        }
+      }
+    },
+    "BindEmailSendReq": {
+      "type": "object",
+      "required": [
+        "email",
+        "captcha_id",
+        "captcha_code"
+      ],
+      "properties": {
+        "captcha_code": {
+          "type": "string"
+        },
+        "captcha_id": {
+          "type": "string"
+        },
+        "channel": {
+          "type": "string"
+        },
+        "email": {
+          "type": "string"
+        }
+      }
+    },
+    "CaptchaResp": {
+      "type": "object",
+      "required": [
+        "captcha_id",
+        "captcha_image"
+      ],
+      "properties": {
+        "captcha_id": {
+          "type": "string"
+        },
+        "captcha_image": {
+          "type": "string"
+        }
+      }
+    },
+    "ChangePasswordReq": {
+      "type": "object",
+      "required": [
+        "old_password",
+        "new_password"
+      ],
+      "properties": {
+        "new_password": {
+          "type": "string"
+        },
+        "old_password": {
+          "type": "string"
+        }
+      }
+    },
+    "ChatAttachmentItem": {
+      "type": "object",
+      "required": [
+        "file_id",
+        "name",
+        "content_type",
+        "size",
+        "index_status"
+      ],
+      "properties": {
+        "content_type": {
+          "type": "string"
+        },
+        "file_id": {
+          "type": "string"
+        },
+        "index_status": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "size": {
+          "type": "string"
+        },
+        "url": {
+          "type": "string"
+        }
+      }
+    },
+    "ChatCitationItem": {
+      "type": "object",
+      "required": [
+        "id",
+        "ref",
+        "scope",
+        "doc_id",
+        "file_id",
+        "file_name",
+        "session_id",
+        "snippet",
+        "score"
+      ],
+      "properties": {
+        "doc_id": {
+          "type": "string"
+        },
+        "file_id": {
+          "type": "string"
+        },
+        "file_name": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "ref": {
+          "type": "string"
+        },
+        "scope": {
+          "type": "string"
+        },
+        "score": {
+          "type": "number"
+        },
+        "session_id": {
+          "type": "string"
+        },
+        "snippet": {
+          "type": "string"
+        }
+      }
+    },
+    "ChatMessageItem": {
+      "type": "object",
+      "required": [
+        "id",
+        "session_id",
+        "role",
+        "content",
+        "created_at",
+        "citations",
+        "attachments"
+      ],
+      "properties": {
+        "attachments": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/ChatAttachmentItem"
+          }
+        },
+        "citations": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/ChatCitationItem"
+          }
+        },
+        "content": {
+          "type": "string"
+        },
+        "created_at": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "role": {
+          "type": "string"
+        },
+        "session_id": {
+          "type": "string"
+        }
+      }
+    },
+    "ChatMessagePageReq": {
+      "type": "object"
+    },
+    "ChatMessagePageResp": {
+      "type": "object",
+      "required": [
+        "items",
+        "page",
+        "page_size",
+        "total"
+      ],
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/ChatMessageItem"
+          }
+        },
+        "page": {
+          "type": "string"
+        },
+        "page_size": {
+          "type": "string"
+        },
+        "total": {
+          "type": "string"
+        }
+      }
+    },
+    "ChatSessionCreateResp": {
+      "type": "object",
+      "required": [
+        "id",
+        "title"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        }
+      }
+    },
+    "ChatSessionDeleteReq": {
+      "type": "object",
+      "required": [
+        "id"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        }
+      }
+    },
+    "ChatSessionItem": {
+      "type": "object",
+      "required": [
+        "id",
+        "title",
+        "created_at",
+        "updated_at"
+      ],
+      "properties": {
+        "created_at": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "updated_at": {
+          "type": "string"
+        }
+      }
+    },
+    "ChatSessionPageReq": {
+      "type": "object"
+    },
+    "ChatSessionPageResp": {
+      "type": "object",
+      "required": [
+        "items",
+        "page",
+        "page_size",
+        "total"
+      ],
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/ChatSessionItem"
+          }
+        },
+        "page": {
+          "type": "string"
+        },
+        "page_size": {
+          "type": "string"
+        },
+        "total": {
+          "type": "string"
+        }
+      }
+    },
+    "ChatSessionRenameReq": {
+      "type": "object",
+      "required": [
+        "id",
+        "title"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        }
+      }
+    },
+    "ConfigPublicItem": {
+      "type": "object",
+      "required": [
+        "config_key",
+        "config_value",
+        "value_type",
+        "group_name"
+      ],
+      "properties": {
+        "config_key": {
+          "type": "string"
+        },
+        "config_value": {
+          "type": "string"
+        },
+        "group_name": {
+          "type": "string"
+        },
+        "value_type": {
+          "type": "string"
+        }
+      }
+    },
+    "ConfigPublicResp": {
+      "type": "object",
+      "required": [
+        "items"
+      ],
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/ConfigPublicItem"
+          }
+        }
+      }
+    },
+    "DictByCodeItem": {
+      "type": "object",
+      "required": [
+        "label",
+        "value",
+        "sort"
+      ],
+      "properties": {
+        "label": {
+          "type": "string"
+        },
+        "sort": {
+          "type": "string"
+        },
+        "value": {
+          "type": "string"
+        }
+      }
+    },
+    "DictByCodeReq": {
+      "type": "object"
+    },
+    "DictByCodeResp": {
+      "type": "object",
+      "required": [
+        "items"
+      ],
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/DictByCodeItem"
+          }
+        }
+      }
+    },
+    "FileDownloadUrlReq": {
+      "type": "object"
+    },
+    "FileDownloadUrlResp": {
+      "type": "object",
+      "required": [
+        "download_url"
+      ],
+      "properties": {
+        "download_url": {
+          "type": "string"
+        },
+        "expires_at": {
+          "type": "string"
+        }
+      }
+    },
+    "FileKeyReq": {
+      "type": "object"
+    },
+    "FilePutPartReq": {
+      "type": "object"
+    },
+    "FilePutPartResp": {
+      "type": "object",
+      "required": [
+        "part_number",
+        "size",
+        "sha256"
+      ],
+      "properties": {
+        "part_number": {
+          "type": "string"
+        },
+        "sha256": {
+          "type": "string"
+        },
+        "size": {
+          "type": "string"
+        }
+      }
+    },
+    "FileUploadAbortReq": {
+      "type": "object",
+      "required": [
+        "object_key",
+        "upload_id"
+      ],
+      "properties": {
+        "object_key": {
+          "type": "string"
+        },
+        "upload_id": {
+          "type": "string"
+        }
+      }
+    },
+    "FileUploadCompletePart": {
+      "type": "object",
+      "required": [
+        "part_number"
+      ],
+      "properties": {
+        "etag": {
+          "type": "string"
+        },
+        "part_number": {
+          "type": "string"
+        },
+        "sha256": {
+          "type": "string"
+        },
+        "size": {
+          "type": "string"
+        }
+      }
+    },
+    "FileUploadCompleteReq": {
+      "type": "object",
+      "required": [
+        "object_key",
+        "upload_id"
+      ],
+      "properties": {
+        "merkle_sha256": {
+          "type": "string"
+        },
+        "object_key": {
+          "type": "string"
+        },
+        "parts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/FileUploadCompletePart"
+          }
+        },
+        "upload_id": {
+          "type": "string"
+        }
+      }
+    },
+    "FileUploadCompleteResp": {
+      "type": "object",
+      "required": [
+        "id",
+        "object_key",
+        "size",
+        "merkle_sha256",
+        "chunk_count"
+      ],
+      "properties": {
+        "chunk_count": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "merkle_sha256": {
+          "type": "string"
+        },
+        "object_key": {
+          "type": "string"
+        },
+        "size": {
+          "type": "string"
+        },
+        "url": {
+          "type": "string"
+        }
+      }
+    },
+    "FileUploadInitReq": {
+      "type": "object",
+      "required": [
+        "original_name"
+      ],
+      "properties": {
+        "biz_id": {
+          "type": "string"
+        },
+        "biz_type": {
+          "type": "string"
+        },
+        "content_type": {
+          "type": "string"
+        },
+        "original_name": {
+          "type": "string"
+        }
+      }
+    },
+    "FileUploadInitResp": {
+      "type": "object",
+      "required": [
+        "upload_id",
+        "object_key",
+        "provider",
+        "access_mode",
+        "chunk_size",
+        "max_parts",
+        "upload_via"
+      ],
+      "properties": {
+        "access_mode": {
+          "type": "string"
+        },
+        "chunk_size": {
+          "type": "string"
+        },
+        "max_parts": {
+          "type": "string"
+        },
+        "object_key": {
+          "type": "string"
+        },
+        "provider": {
+          "type": "string"
+        },
+        "public_url": {
+          "type": "string"
+        },
+        "upload_id": {
+          "type": "string"
+        },
+        "upload_via": {
+          "type": "string"
+        }
+      }
+    },
+    "FileUploadPartItem": {
+      "type": "object",
+      "required": [
+        "part_number",
+        "size",
+        "sha256"
+      ],
+      "properties": {
+        "part_number": {
+          "type": "string"
+        },
+        "sha256": {
+          "type": "string"
+        },
+        "size": {
+          "type": "string"
+        }
+      }
+    },
+    "FileUploadPartUrlReq": {
+      "type": "object",
+      "required": [
+        "object_key",
+        "upload_id",
+        "part_number"
+      ],
+      "properties": {
+        "chunk_sha256": {
+          "type": "string"
+        },
+        "object_key": {
+          "type": "string"
+        },
+        "part_number": {
+          "type": "string"
+        },
+        "size": {
+          "type": "string"
+        },
+        "upload_id": {
+          "type": "string"
+        }
+      }
+    },
+    "FileUploadPartUrlResp": {
+      "type": "object",
+      "required": [
+        "upload_url",
+        "expires_at"
+      ],
+      "properties": {
+        "expires_at": {
+          "type": "string"
+        },
+        "headers": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "upload_url": {
+          "type": "string"
+        }
+      }
+    },
+    "FileUploadPartsReq": {
+      "type": "object"
+    },
+    "FileUploadPartsResp": {
+      "type": "object",
+      "required": [
+        "items"
+      ],
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/FileUploadPartItem"
+          }
+        }
+      }
+    },
+    "ForgotResetReq": {
+      "type": "object",
+      "required": [
+        "token",
+        "new_password"
+      ],
+      "properties": {
+        "new_password": {
+          "type": "string"
+        },
+        "token": {
+          "description": "邮件链接中的一次性令牌，不携带邮箱",
+          "type": "string"
+        }
+      }
+    },
+    "ForgotSendCodeReq": {
+      "type": "object",
+      "required": [
+        "email",
+        "captcha_id",
+        "captcha_code"
+      ],
+      "properties": {
+        "captcha_code": {
+          "type": "string"
+        },
+        "captcha_id": {
+          "type": "string"
+        },
+        "channel": {
+          "type": "string"
+        },
+        "email": {
+          "type": "string"
+        }
+      }
+    },
+    "IdResp": {
+      "type": "object",
+      "required": [
+        "id"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        }
+      }
+    },
+    "LoginReq": {
+      "type": "object",
+      "properties": {
+        "captcha_code": {
+          "type": "string"
+        },
+        "captcha_id": {
+          "type": "string"
+        },
+        "channel": {
+          "type": "string"
+        },
+        "email": {
+          "type": "string"
+        },
+        "login_type": {
+          "type": "string"
+        },
+        "otp_code": {
+          "type": "string"
+        },
+        "password": {
+          "type": "string"
+        },
+        "username": {
+          "type": "string"
+        }
+      }
+    },
+    "LoginResp": {
+      "type": "object",
+      "required": [
+        "token",
+        "must_change_password",
+        "user"
+      ],
+      "properties": {
+        "must_change_password": {
+          "type": "string"
+        },
+        "token": {
+          "type": "string"
+        },
+        "user": {
+          "type": "object",
+          "required": [
+            "id",
+            "username",
+            "nickname",
+            "avatar",
+            "email"
+          ],
+          "properties": {
+            "avatar": {
+              "type": "string"
+            },
+            "email": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            },
+            "nickname": {
+              "type": "string"
+            },
+            "username": {
+              "type": "string"
+            }
+          },
+          "$ref": "#/definitions/LoginUser"
+        }
+      }
+    },
+    "LoginUser": {
+      "type": "object",
+      "required": [
+        "id",
+        "username",
+        "nickname",
+        "avatar",
+        "email"
+      ],
+      "properties": {
+        "avatar": {
+          "type": "string"
+        },
+        "email": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "nickname": {
+          "type": "string"
+        },
+        "username": {
+          "type": "string"
+        }
+      }
+    },
+    "MeResp": {
+      "type": "object",
+      "required": [
+        "id",
+        "username",
+        "nickname",
+        "avatar",
+        "email",
+        "status",
+        "created_at",
+        "updated_at"
+      ],
+      "properties": {
+        "avatar": {
+          "type": "string"
+        },
+        "created_at": {
+          "type": "string"
+        },
+        "email": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "nickname": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        },
+        "updated_at": {
+          "type": "string"
+        },
+        "username": {
+          "type": "string"
+        }
+      }
+    },
+    "ProfileAvatarGetReq": {
+      "type": "object"
+    },
+    "ProfileAvatarUpdateReq": {
+      "type": "object",
+      "required": [
+        "avatar"
+      ],
+      "properties": {
+        "avatar": {
+          "type": "string"
+        }
+      }
+    },
+    "ProfileUpdateReq": {
+      "type": "object",
+      "required": [
+        "nickname"
+      ],
+      "properties": {
+        "nickname": {
+          "type": "string"
+        }
+      }
+    },
+    "PublicKeyResp": {
+      "type": "object",
+      "required": [
+        "public_key"
+      ],
+      "properties": {
+        "public_key": {
+          "type": "string"
+        }
+      }
+    },
+    "ReauthReq": {
+      "type": "object",
+      "required": [
+        "password"
+      ],
+      "properties": {
+        "password": {
+          "type": "string"
+        }
+      }
+    },
+    "ReauthResp": {
+      "type": "object",
+      "required": [
+        "reauth_ticket"
+      ],
+      "properties": {
+        "reauth_ticket": {
+          "type": "string"
+        }
+      }
+    },
+    "RegisterReq": {
+      "type": "object",
+      "required": [
+        "username",
+        "password",
+        "captcha_id",
+        "captcha_code"
+      ],
+      "properties": {
+        "captcha_code": {
+          "type": "string"
+        },
+        "captcha_id": {
+          "type": "string"
+        },
+        "email": {
+          "type": "string"
+        },
+        "nickname": {
+          "type": "string"
+        },
+        "password": {
+          "type": "string"
+        },
+        "username": {
+          "type": "string"
+        }
+      }
+    },
+    "SendEmailCodeReq": {
+      "type": "object",
+      "required": [
+        "email",
+        "captcha_id",
+        "captcha_code"
+      ],
+      "properties": {
+        "captcha_code": {
+          "type": "string"
+        },
+        "captcha_id": {
+          "type": "string"
+        },
+        "channel": {
+          "type": "string"
+        },
+        "email": {
+          "type": "string"
+        }
+      }
+    }
+  },
+  "securityDefinitions": {
+    "Bearer": {
+      "description": "登录返回的裸 token，禁止加 Bearer 前缀",
+      "type": "apiKey",
+      "name": "Authorization",
+      "in": "header"
+    }
+  },
+  "x-date": "2026-12-06 20:06:55",
+  "x-description": "This is a goctl generated swagger file.",
+  "x-github": "https://github.com/zeromicro/go-zero",
+  "x-go-zero-doc": "https://go-zero.dev/",
+  "x-goctl-version": "1.11.0"
+}
